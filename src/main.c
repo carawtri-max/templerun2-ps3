@@ -712,7 +712,7 @@ int main(int argc, char **argv) {
         }
 
         /* 5. Authentic 31-Bone Skeletal Animated Guy Dangerous */
-        if (g_state == STATE_GAMEOVER) g_death_tm += 0.0167f;
+        if (g_state == STATE_DEAD) g_death_tm += 0.0167f;
         else g_death_tm = 0.0f;
         g_anim_tm += 0.0167f * (0.85f + p_speed * 0.032f);
         {
@@ -723,7 +723,7 @@ int main(int argc, char **argv) {
             m4_trs(&pm, px, p_y, pz, 0.0f, p_yaw + PI, roll, 1.42f, 1.42f, 1.42f);
             if (g_state == STATE_TITLE && a_guy_idle.ok) {
                 gfx_draw_anim(&a_guy_idle, g_time, 1, &pm);
-            } else if (g_state == STATE_GAMEOVER && a_guy_death.ok) {
+            } else if (g_state == STATE_DEAD && a_guy_death.ok) {
                 gfx_draw_anim(&a_guy_death, g_death_tm, 0, &pm);
             } else if (p_slide_tm > 0.0f && a_guy_slide.ok) {
                 gfx_draw_anim(&a_guy_slide, g_time, 1, &pm);
