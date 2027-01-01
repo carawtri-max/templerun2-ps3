@@ -226,6 +226,7 @@ void gfx_begin(u32 clear_argb) {
 
     rsxSetClearDepthStencil(ctx, 0xffffff00);
     rsxSetColorMask(ctx, GCM_COLOR_MASK_R | GCM_COLOR_MASK_G | GCM_COLOR_MASK_B | GCM_COLOR_MASK_A);
+    rsxSetColorMask(ctx, GCM_COLOR_MASK_R | GCM_COLOR_MASK_G | GCM_COLOR_MASK_B | GCM_COLOR_MASK_A);
     rsxSetClearColor(ctx, clear_argb);
     rsxClearSurface(ctx, GCM_CLEAR_R | GCM_CLEAR_G | GCM_CLEAR_B | GCM_CLEAR_A | GCM_CLEAR_Z | GCM_CLEAR_S);
 
@@ -233,6 +234,8 @@ void gfx_begin(u32 clear_argb) {
     rsxSetDepthFunc(ctx, GCM_LEQUAL);
     rsxSetDepthWriteEnable(ctx, GCM_TRUE);
     rsxSetCullFaceEnable(ctx, GCM_FALSE);
+    rsxSetUserClipPlaneControl(ctx, 0, 0, 0, 0, 0, 0);
+    rsxSetZMinMaxControl(ctx, GCM_TRUE, GCM_FALSE, GCM_FALSE);
     rsxSetUserClipPlaneControl(ctx, 0, 0, 0, 0, 0, 0);
     rsxSetZMinMaxControl(ctx, GCM_TRUE, GCM_FALSE, GCM_FALSE);
     rsxSetBlendEnable(ctx, GCM_TRUE);
