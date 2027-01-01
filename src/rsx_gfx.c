@@ -121,7 +121,7 @@ void m4_trs(Mat4 *o, float tx, float ty, float tz, float rx, float ry, float rz,
 void gfx_init(void) {
     sysUtilRegisterCallback(0, sysutil_cb, NULL);
     host_addr = memalign(1024 * 1024, 0x100000);
-    ctx = rsxInit(0x10000, 0x100000, host_addr);
+    rsxInit(&ctx, 0x10000, 0x100000, host_addr);
 
     videoState state;
     videoGetState(0, 0, &state);
@@ -403,7 +403,7 @@ void gfx_hud_rect(float x, float y, float w, float h, float r, float g, float b,
     hud_count += 6;
 }
 
-static const u8 FONT5X7[64][5] = {
+static const u8 FONT5X7[96][5] = {
     [' '-32]={0,0,0,0,0}, ['!'-32]={0,0,95,0,0}, ['%'-32]={35,19,8,100,98},
     ['('-32]={0,28,34,65,0}, [')'-32]={0,65,34,28,0}, ['+'-32]={8,8,62,8,8},
     ['-'-32]={8,8,8,8,8}, ['.'-32]={0,96,96,0,0}, ['/'-32]={32,16,8,4,2},
@@ -427,7 +427,7 @@ void gfx_hud_text(float x, float y, float scale, float r, float g, float b, floa
     for (; *txt; txt++) {
         char ch = *txt;
         if (ch >= 'a' && ch <= 'z') ch -= 32;
-        if (ch >= 32 && ch < 96) {
+        if (ch >= 32 && ch < 128) {
             const u8 *cols = FONT5X7[ch - 32];
             for (int col = 0; col < 5; col++) {
                 u8 bits = cols[col];
