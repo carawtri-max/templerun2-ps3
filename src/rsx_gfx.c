@@ -356,9 +356,10 @@ int mesh_load(T2Mesh *out, const char *rel_path) {
         for (u32 i = 0; i < n; i++) {
             RsxVert *d = &vb[done + i];
             d->x = chunk[i].x; d->y = chunk[i].y; d->z = chunk[i].z;
-            d->r = chunk[i].r * (1.0f / 255.0f);
-            d->g = chunk[i].g * (1.0f / 255.0f);
-            d->b = chunk[i].b * (1.0f / 255.0f);
+            float cr = chunk[i].r * (1.12f / 255.0f); if (cr > 1.0f) cr = 1.0f;
+            float cg = chunk[i].g * (1.04f / 255.0f); if (cg > 1.0f) cg = 1.0f;
+            float cb = chunk[i].b * (0.88f / 255.0f); if (cb > 1.0f) cb = 1.0f;
+            d->r = cr; d->g = cg; d->b = cb;
             d->a = chunk[i].a * (1.0f / 255.0f);
             d->u = chunk[i].u; d->v = chunk[i].v;
         }
@@ -525,7 +526,7 @@ int char_rig_load(CharRig *rig, const char *rel_path) {
     if (H < 0.2f) H = 1.2f;
     float hip_y = 0.46f * H;
     float sh_y  = 0.78f * H;
-    float sh_x  = 0.16f;
+    float sh_x  = 0.13f;
     rig->hip_y = hip_y;
     rig->sh_y  = sh_y;
     rig->sh_x  = sh_x;
@@ -572,4 +573,33 @@ int char_rig_load(CharRig *rig, const char *rel_path) {
     for (int k = 0; k < 5; k++) free(parts[k]);
     rig->ok = rig->torso.ok;
     return rig->ok;
+}
+
+
+static T2Mesh g_box_mesh;
+void gfx_draw_box(const Mat4 *model) {
+    if (!g_box_mesh.ok) {
+        static const float P[6][4][3] = {
+            {{-0.5f,-0.5f, 0.5f},{ 0.5f,-0.5f, 0.5f},{ 0.5f, 0.5f, 0.5f},{-0.5f, 0.5f, 0.5f}},
+            {{ 0.5f,-0.5f,-0.5f},{-0.5f,-0.5f,-0.5f},{-0.5f, 0.5f,-0.5f},{ 0.5f, 0.5f,-0.5f}},
+            {{-0.5f, 0.5f, 0.5f},{ 0.5f, 0.5f, 0.5f},{ 0.5f, 0.5f,-0.5f},{-0.5f, 0.5f,-0.5f}},
+            {{-0.5f,-0.5f,-0.5f},{ 0.5f,-0.5f,-0.5f},{ 0.5f,-0.5f, 0.5f},{-0.5f,-0.5f, 0.5f}},
+            {{ 0.5f,-0.5f, 0.5f},{ 0.5f,-0.5f,-0.5f},{ 0.5f, 0.5f,-0.5f},{ 0.5f, 0.5f, 0.5f}},
+            {{-0.5f,-0.5f,-0.5f},{-0.5f,-0.5f, 0.5f},{-0.5f, 0.5f, 0.5f},{-0.5f, 0.5f,-0.5f}}
+        };
+        static const float L[6] = {0.88f, 0.72f, 1.00f, 0.55f, 0.80f, 0.76f};
+        static const float U[4][2] = {{0.05f,0.25f},{0.30f,0.25f},{0.30f,0.05f},{0.05f,0.05f}};
+        static const int T[6] = {0,1,2, 0,2,3};
+        RsxVert v[36];
+        int k = 0;
+        for (int f = 0; f < 6; f++) {
+            float l = L[f];
+            for (int t = 0; t < 6; t++) {
+                int c = T[t];
+                v[k++] = (RsxVert){P[f][c][0], P[f][c][1], P[f][c][2], l*1.0f, l*0.93f, l*0.80f, 1.0f, U[c][0], U[c][1]};
+            }
+        }
+        upload_submesh(&g_box_mesh, v, 36);
+    }
+    gfx_draw_mesh(&g_box_mesh, model);
 }

@@ -65,6 +65,7 @@ void gfx_set_3d(const Mat4 *vp);
 void gfx_set_depth(int test_en, int write_en);
 void gfx_bind_tex(const T2Tex *t);
 void gfx_draw_mesh(const T2Mesh *m, const Mat4 *model);
+void gfx_draw_box(const Mat4 *model);
 void gfx_begin_hud(void);
 void gfx_hud_rect(float x, float y, float w, float h, float r, float g, float b, float a);
 void gfx_hud_text(float x, float y, float scale, float r, float g, float b, float a, const char *txt);

@@ -168,33 +168,33 @@ static void push_segment(void) {
         m = &m_str[0];
         obs = OBS_NONE;
     } else if (gen_total < 4) {
-        m = &m_str[gen_total % 5];
+        m = &m_str[gen_total % 4];
         obs = OBS_NONE;
     } else {
         int r = xrand() % 100;
-        if (r < 34)      { m = &m_str[xrand() % 5]; obs = OBS_NONE; }
+        if (r < 34)      { m = &m_str[xrand() % 4]; obs = OBS_NONE; }
         else if (r < 44 && m_bridge.ok)  { m = &m_bridge;  obs = OBS_NONE; }
         else if (r < 54 && m_gap_s.ok)   { m = &m_gap_s;   obs = OBS_GAP; }
         else if (r < 62 && m_gap_l.ok)   { m = &m_gap_l;   obs = OBS_GAP; }
-        else if (r < 72 && m_jump.ok)    { m = &m_jump;    obs = OBS_JUMP; }
-        else if (r < 82 && m_slide.ok)   { m = &m_slide;   obs = OBS_SLIDE; }
+        else if (r < 72)                 { m = &m_str[0];  obs = OBS_JUMP; }
+        else if (r < 82)                 { m = &m_str[0];  obs = OBS_SLIDE; }
         else if (r < 88 && m_stumble.ok) { m = &m_stumble; obs = OBS_STUMBLE; }
-        else if (r < 94 && m_turn_l.ok && gen_total >= 6 && gen_dir != 3) { m = &m_turn_l; obs = OBS_TURN_L; }
-        else if (m_turn_r.ok && gen_total >= 6 && gen_dir != 1)           { m = &m_turn_r; obs = OBS_TURN_R; }
-        else { m = &m_str[xrand() % 5]; obs = OBS_NONE; }
+        else if (r < 94 && gen_total >= 6 && gen_dir != 3) { m = NULL; obs = OBS_TURN_L; }
+        else if (gen_total >= 6 && gen_dir != 1)           { m = NULL; obs = OBS_TURN_R; }
+        else { m = &m_str[xrand() % 4]; obs = OBS_NONE; }
     }
     static int since_turn = 0;
     if (obs == OBS_TURN_L || obs == OBS_TURN_R) {
-        if (since_turn < 4) { m = &m_str[xrand() % 5]; obs = OBS_NONE; since_turn++; }
+        if (since_turn < 4) { m = &m_str[xrand() % 4]; obs = OBS_NONE; since_turn++; }
         else since_turn = 0;
     } else {
         since_turn++;
     }
 
-    float len = m->ok ? (m->max_z - m->min_z) : 5.12f;
+    float len = (m && m->ok) ? (m->max_z - m->min_z) : 5.12f;
     if (len < 3.0f) len = 5.12f;
     if (m == &m_open) len = 5.12f;
-    if (obs == OBS_TURN_L || obs == OBS_TURN_R) len = 7.5f;
+    if (obs == OBS_TURN_L || obs == OBS_TURN_R) len = 4.0f;
 
     float fx, fz, rx, rz;
     dir_vec(gen_dir, &fx, &fz, &rx, &rz);
@@ -220,23 +220,23 @@ static void push_segment(void) {
     else if (m == &m_turn_l) fy = -0.78f;
     else if (m == &m_turn_r) fy = -0.22f;
     sg->y = fy;
-    float off = (m == &m_open) ? -27.0f : (-m->min_z);
-    if (obs == OBS_TURN_L || obs == OBS_TURN_R) off = 3.8f;
+    float off = (m && m->ok) ? ((m == &m_open) ? -27.0f : (-m->min_z)) : 2.0f;
+    if (obs == OBS_TURN_L || obs == OBS_TURN_R) off = 2.0f;
     sg->x = gen_x + fx * off;
     sg->z = gen_z + fz * off;
     sg->has_island = ((gen_total % 5) == 3 && m_island.ok);
     sg->isl_side = ((gen_total & 1) ? 1.0f : -1.0f) * (38.0f + (float)(xrand() % 18));
 
     if (obs == OBS_TURN_L) {
-        gen_x += fx * 4.0f; gen_z += fz * 4.0f;
+        gen_x += fx * 2.0f; gen_z += fz * 2.0f;
         gen_dir = (gen_dir + 3) & 3;
         dir_vec(gen_dir, &fx, &fz, &rx, &rz);
-        gen_x += fx * 4.0f; gen_z += fz * 4.0f;
+        gen_x += fx * 2.0f; gen_z += fz * 2.0f;
     } else if (obs == OBS_TURN_R) {
-        gen_x += fx * 4.0f; gen_z += fz * 4.0f;
+        gen_x += fx * 2.0f; gen_z += fz * 2.0f;
         gen_dir = (gen_dir + 1) & 3;
         dir_vec(gen_dir, &fx, &fz, &rx, &rz);
-        gen_x += fx * 4.0f; gen_z += fz * 4.0f;
+        gen_x += fx * 2.0f; gen_z += fz * 2.0f;
     } else {
         gen_x += fx * len;
         gen_z += fz * len;
@@ -614,12 +614,12 @@ int main(int argc, char **argv) {
             cam_z = pz + cosf(ang) * 5.2f;
             look_x = px; look_y = 1.1f; look_z = pz;
         } else {
-            cam_x = px - cfx * 3.8f;
-            cam_y = 2.15f + p_y * 0.50f;
-            cam_z = pz - cfz * 3.8f;
-            look_x = px + cfx * 8.0f;
-            look_y = 1.25f + p_y * 0.45f;
-            look_z = pz + cfz * 8.0f;
+            cam_x = px - cfx * 4.6f;
+            cam_y = 2.75f + p_y * 0.50f;
+            cam_z = pz - cfz * 4.6f;
+            look_x = px + cfx * 9.0f;
+            look_y = 1.15f + p_y * 0.40f;
+            look_z = pz + cfz * 9.0f;
         }
 
         Mat4 proj, view, vp;
@@ -649,10 +649,31 @@ int main(int argc, char **argv) {
         for (int i = 0; i < seg_count; i++) {
             int idx = (seg_head + i) % MAX_SEGS;
             TrackSeg *sg = &segs[idx];
-            if (!sg->mesh || !sg->mesh->ok) continue;
-            Mat4 mm;
-            m4_trs(&mm, sg->x, sg->y, sg->z, 0.0f, dir_yaw(sg->dir), 0.0f, 1.0f, 1.0f, 1.0f);
-            gfx_draw_mesh(sg->mesh, &mm);
+            float syaw = dir_yaw(sg->dir);
+            if (sg->obs == OBS_TURN_L || sg->obs == OBS_TURN_R) {
+                Mat4 jm;
+                m4_trs(&jm, sg->x, -0.60f, sg->z, 0.0f, syaw, 0.0f, 3.8f, 1.2f, 3.8f);
+                gfx_draw_box(&jm);
+            } else if (sg->mesh && sg->mesh->ok) {
+                Mat4 mm;
+                m4_trs(&mm, sg->x, sg->y, sg->z, 0.0f, syaw, 0.0f, 1.0f, 1.0f, 1.0f);
+                gfx_draw_mesh(sg->mesh, &mm);
+                if (sg->obs == OBS_JUMP) {
+                    Mat4 ob;
+                    m4_trs(&ob, sg->x, 0.42f, sg->z, 0.0f, syaw, 0.0f, 3.3f, 0.84f, 0.48f);
+                    gfx_draw_box(&ob);
+                } else if (sg->obs == OBS_SLIDE) {
+                    float sfx, sfz, srx, srz;
+                    dir_vec(sg->dir, &sfx, &sfz, &srx, &srz);
+                    Mat4 ob;
+                    m4_trs(&ob, sg->x, 1.75f, sg->z, 0.0f, syaw, 0.0f, 3.6f, 0.85f, 0.55f);
+                    gfx_draw_box(&ob);
+                    m4_trs(&ob, sg->x - srx * 1.65f, 1.05f, sg->z - srz * 1.65f, 0.0f, syaw, 0.0f, 0.45f, 2.2f, 0.55f);
+                    gfx_draw_box(&ob);
+                    m4_trs(&ob, sg->x + srx * 1.65f, 1.05f, sg->z + srz * 1.65f, 0.0f, syaw, 0.0f, 0.45f, 2.2f, 0.55f);
+                    gfx_draw_box(&ob);
+                }
+            }
 
             if (sg->has_island && m_island.ok) {
                 float ifx, ifz, irx, irz;
@@ -710,9 +731,9 @@ int main(int argc, char **argv) {
             m4_mul(&mm, &base, &part); gfx_draw_mesh(&crig->leg_l, &mm);
             m4_trs(&part,  0.09f, crig->hip_y, 0.0f, -leg_a, 0.0f, 0.0f, 1,1,1);
             m4_mul(&mm, &base, &part); gfx_draw_mesh(&crig->leg_r, &mm);
-            m4_trs(&part, -crig->sh_x, crig->sh_y, 0.0f, -arm_a, 0.0f,  1.12f, 1,1,1);
+            m4_trs(&part, -crig->sh_x, crig->sh_y, 0.0f, -arm_a, 0.0f,  0.96f, 1,1,1);
             m4_mul(&mm, &base, &part); gfx_draw_mesh(&crig->arm_l, &mm);
-            m4_trs(&part,  crig->sh_x, crig->sh_y, 0.0f,  arm_a, 0.0f, -1.12f, 1,1,1);
+            m4_trs(&part,  crig->sh_x, crig->sh_y, 0.0f,  arm_a, 0.0f, -0.96f, 1,1,1);
             m4_mul(&mm, &base, &part); gfx_draw_mesh(&crig->arm_r, &mm);
         }
 
@@ -723,7 +744,9 @@ int main(int argc, char **argv) {
             float mz = pz - fz * monkey_dist;
             float mbob = fabsf(sinf(g_time * 11.0f)) * 0.35f;
             Mat4 km;
-            m4_trs(&km, mx, 0.85f + mbob, mz, 0.15f, p_yaw, 0.0f, 1.05f, 1.05f, 1.05f);
+            float mmd = (monkey_dist < 2.2f) ? 2.2f : monkey_dist;
+            mx = px - fx * mmd; mz = pz - fz * mmd;
+            m4_trs(&km, mx, 0.72f + mbob, mz, 0.12f, p_yaw, 0.0f, 0.78f, 0.78f, 0.78f);
             gfx_draw_mesh(&m_monkey, &km);
         }
 
