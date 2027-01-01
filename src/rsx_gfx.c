@@ -179,6 +179,17 @@ void gfx_init(void) {
     m4_ident(&g_vp);
     cur_fb = 0;
     first_frame = 1;
+    {
+        FILE *lf = fopen("/dev_hdd0/game/TRUN00002/USRDIR/tr2_log.txt", "a");
+        if (lf) {
+            u32 *fpw = (u32 *)fp_vram;
+            fprintf(lf, "gfx: %dx%d fb0=%p(0x%X) vp=%p(%uB) fp=%p(%uB,0x%X) fp0=%08X:%08X mvp=%p mv=%p fogP=%p fogC=%p uv=%p\n",
+                g_scr_w, g_scr_h, fb_buf[0], fb_offset[0], vp_ucode, vp_size, fp_vram, fp_size, fp_offset,
+                (fpw && fp_size >= 8) ? fpw[0] : 0, (fpw && fp_size >= 8) ? fpw[1] : 0,
+                c_mvp, c_mv, c_fog, c_fogc, c_uv);
+            fclose(lf);
+        }
+    }
 }
 
 void gfx_term(void) {
@@ -226,7 +237,6 @@ void gfx_begin(u32 clear_argb) {
 
     rsxSetClearDepthStencil(ctx, 0xffffff00);
     rsxSetColorMask(ctx, GCM_COLOR_MASK_R | GCM_COLOR_MASK_G | GCM_COLOR_MASK_B | GCM_COLOR_MASK_A);
-    rsxSetColorMask(ctx, GCM_COLOR_MASK_R | GCM_COLOR_MASK_G | GCM_COLOR_MASK_B | GCM_COLOR_MASK_A);
     rsxSetClearColor(ctx, clear_argb);
     rsxClearSurface(ctx, GCM_CLEAR_R | GCM_CLEAR_G | GCM_CLEAR_B | GCM_CLEAR_A | GCM_CLEAR_Z | GCM_CLEAR_S);
 
@@ -236,13 +246,9 @@ void gfx_begin(u32 clear_argb) {
     rsxSetCullFaceEnable(ctx, GCM_FALSE);
     rsxSetUserClipPlaneControl(ctx, 0, 0, 0, 0, 0, 0);
     rsxSetZMinMaxControl(ctx, GCM_TRUE, GCM_FALSE, GCM_FALSE);
-    rsxSetUserClipPlaneControl(ctx, 0, 0, 0, 0, 0, 0);
-    rsxSetZMinMaxControl(ctx, GCM_TRUE, GCM_FALSE, GCM_FALSE);
     rsxSetBlendEnable(ctx, GCM_TRUE);
     rsxSetBlendFunc(ctx, GCM_SRC_ALPHA, GCM_ONE_MINUS_SRC_ALPHA, GCM_SRC_ALPHA, GCM_ONE_MINUS_SRC_ALPHA);
     rsxSetBlendEquation(ctx, GCM_FUNC_ADD, GCM_FUNC_ADD);
-    rsxSetAlphaTestEnable(ctx, GCM_TRUE);
-    rsxSetAlphaFunc(ctx, GCM_GREATER, 0x08);
 
     rsxLoadVertexProgram(ctx, vpo, vp_ucode);
     rsxLoadFragmentProgramLocation(ctx, fpo, fp_offset, GCM_LOCATION_RSX);

@@ -606,6 +606,7 @@ int main(int argc, char **argv) {
         static int f1_log = 0;
         if (!f1_log) tr2_log("7: loop gfx_begin");
         gfx_begin(0xFF4CA4E8u);
+        if (!f1_log) tr2_log("7a: after gfx_begin");
         gfx_set_3d(&vp);
 
         /* 1. Sky Summit Skybox */
@@ -690,6 +691,7 @@ int main(int argc, char **argv) {
         }
 
         /* ---- 2D HUD ---- */
+        if (!f1_log) tr2_log("7b: after 3D");
         gfx_begin_hud();
         char buf[96];
 
@@ -744,6 +746,7 @@ int main(int argc, char **argv) {
         }
 
         gfx_end_hud();
+        if (!f1_log) tr2_log("7c: after hud");
         gfx_end();
         if (!f1_log) { f1_log = 1; tr2_log("8: loop frame1 OK"); }
     }

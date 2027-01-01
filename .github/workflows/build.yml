@@ -23,11 +23,11 @@ jobs:
           docker run --rm --platform linux/arm64 \
             -v "$PWD:/build" -w /build \
             zeldin/ps3dev-docker:latest \
-            bash -lc "make && make pkg && ls -lh *.pkg *.self"
+            bash -lc "make && make pkg && cp -f pkg/USRDIR/EBOOT.BIN EBOOT.BIN 2>/dev/null || true && ls -lh *.pkg *.self EBOOT.BIN 2>/dev/null || true"
 
       - name: Publish PKG to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release view latest >/dev/null 2>&1 || gh release create latest --title "Temple Run 2 PS3 Latest" --notes "Auto-built PS3HEN PKG"
-          gh release upload latest templerun2_ps3.pkg templerun2_ps3.gnpdrm.pkg templerun2_ps3.self --clobber
+          gh release upload latest templerun2_ps3.pkg templerun2_ps3.gnpdrm.pkg templerun2_ps3.self $([ -f EBOOT.BIN ] && echo EBOOT.BIN) --clobber
