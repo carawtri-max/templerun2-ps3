@@ -176,7 +176,7 @@ void gfx_init(void) {
     rsxAddressToOffset(g_white_tex.vram, &g_white_tex.offset);
     g_white_tex.ok = 1;
 
-    m4_ortho(&g_ortho, -1280.0f * 0.03f, 1280.0f * 1.03f, 720.0f * 1.03f, -720.0f * 0.03f, -1.0f, 1.0f);
+    m4_ortho(&g_ortho, -1280.0f * 0.06f, 1280.0f * 1.06f, 720.0f * 1.06f, -720.0f * 0.06f, -1.0f, 1.0f);
     m4_ident(&g_vp);
     cur_fb = 0;
     first_frame = 1;
@@ -298,9 +298,9 @@ void gfx_bind_tex(const T2Tex *t) {
         (GCM_TEXTURE_REMAP_TYPE_REMAP << GCM_TEXTURE_REMAP_TYPE_G_SHIFT) |
         (GCM_TEXTURE_REMAP_TYPE_REMAP << GCM_TEXTURE_REMAP_TYPE_R_SHIFT) |
         (GCM_TEXTURE_REMAP_TYPE_REMAP << GCM_TEXTURE_REMAP_TYPE_A_SHIFT) |
-        (GCM_TEXTURE_REMAP_COLOR_B << GCM_TEXTURE_REMAP_COLOR_B_SHIFT) |
+        (GCM_TEXTURE_REMAP_COLOR_R << GCM_TEXTURE_REMAP_COLOR_B_SHIFT) |
         (GCM_TEXTURE_REMAP_COLOR_G << GCM_TEXTURE_REMAP_COLOR_G_SHIFT) |
-        (GCM_TEXTURE_REMAP_COLOR_R << GCM_TEXTURE_REMAP_COLOR_R_SHIFT) |
+        (GCM_TEXTURE_REMAP_COLOR_B << GCM_TEXTURE_REMAP_COLOR_R_SHIFT) |
         (GCM_TEXTURE_REMAP_COLOR_A << GCM_TEXTURE_REMAP_COLOR_A_SHIFT);
     tex.width = t->w;
     tex.height = t->h;

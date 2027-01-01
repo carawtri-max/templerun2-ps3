@@ -178,13 +178,21 @@ static void push_segment(void) {
         else if (r < 72 && m_jump.ok)    { m = &m_jump;    obs = OBS_JUMP; }
         else if (r < 82 && m_slide.ok)   { m = &m_slide;   obs = OBS_SLIDE; }
         else if (r < 88 && m_stumble.ok) { m = &m_stumble; obs = OBS_STUMBLE; }
-        else if (r < 94 && m_turn_l.ok)  { m = &m_turn_l;  obs = OBS_TURN_L; }
-        else if (m_turn_r.ok)            { m = &m_turn_r;  obs = OBS_TURN_R; }
+        else if (r < 94 && m_turn_l.ok && gen_total >= 6 && gen_dir != 3) { m = &m_turn_l; obs = OBS_TURN_L; }
+        else if (m_turn_r.ok && gen_total >= 6 && gen_dir != 1)           { m = &m_turn_r; obs = OBS_TURN_R; }
+        else { m = &m_str[xrand() % 5]; obs = OBS_NONE; }
+    }
+    static int since_turn = 0;
+    if (obs == OBS_TURN_L || obs == OBS_TURN_R) {
+        if (since_turn < 4) { m = &m_str[xrand() % 5]; obs = OBS_NONE; since_turn++; }
+        else since_turn = 0;
+    } else {
+        since_turn++;
     }
 
     float len = m->ok ? (m->max_z - m->min_z) : 5.12f;
     if (len < 3.0f) len = 5.12f;
-    if (m == &m_open) len = 18.0f;
+    if (m == &m_open) len = 14.0f;
     if (obs == OBS_TURN_L || obs == OBS_TURN_R) len = 7.5f;
 
     float fx, fz, rx, rz;
@@ -197,12 +205,12 @@ static void push_segment(void) {
     sg->cz = gen_z;
     sg->len = len;
     sg->y = 0.0f;
-    float off = (m == &m_open) ? 8.0f : (-m->min_z);
-    if (obs == OBS_TURN_L || obs == OBS_TURN_R) off = 3.5f;
+    float off = (m == &m_open) ? -11.5f : (-m->min_z);
+    if (obs == OBS_TURN_L || obs == OBS_TURN_R) off = 3.8f;
     sg->x = gen_x + fx * off;
     sg->z = gen_z + fz * off;
-    sg->has_island = ((gen_total % 4) == 2 && m_island.ok);
-    sg->isl_side = ((gen_total & 1) ? 1.0f : -1.0f) * (18.0f + (float)(xrand() % 12));
+    sg->has_island = ((gen_total % 5) == 3 && m_island.ok);
+    sg->isl_side = ((gen_total & 1) ? 1.0f : -1.0f) * (38.0f + (float)(xrand() % 18));
 
     if (obs == OBS_TURN_L) {
         gen_x += fx * 4.0f; gen_z += fz * 4.0f;
@@ -589,16 +597,16 @@ int main(int argc, char **argv) {
             cam_z = pz + cosf(ang) * 5.2f;
             look_x = px; look_y = 1.1f; look_z = pz;
         } else {
-            cam_x = px - cfx * 5.4f;
-            cam_y = 3.1f + p_y * 0.55f;
-            cam_z = pz - cfz * 5.4f;
-            look_x = px + cfx * 6.5f;
+            cam_x = px - cfx * 4.3f;
+            cam_y = 2.65f + p_y * 0.55f;
+            cam_z = pz - cfz * 4.3f;
+            look_x = px + cfx * 8.0f;
             look_y = 1.25f + p_y * 0.45f;
-            look_z = pz + cfz * 6.5f;
+            look_z = pz + cfz * 8.0f;
         }
 
         Mat4 proj, view, vp;
-        m4_persp(&proj, 62.0f * (PI / 180.0f), (float)g_scr_w / (float)g_scr_h, 0.25f, 380.0f);
+        m4_persp(&proj, 58.0f * (PI / 180.0f), (float)g_scr_w / (float)g_scr_h, 0.35f, 420.0f);
         m4_lookat(&view, cam_x, cam_y, cam_z, look_x, look_y, look_z, 0.0f, 1.0f, 0.0f);
         m4_mul(&vp, &proj, &view);
 
@@ -633,8 +641,8 @@ int main(int argc, char **argv) {
                 float ifx, ifz, irx, irz;
                 dir_vec(sg->dir, &ifx, &ifz, &irx, &irz);
                 Mat4 im;
-                m4_trs(&im, sg->x + irx * sg->isl_side, -3.5f + sinf(g_time + idx) * 0.4f,
-                       sg->z + irz * sg->isl_side, 0.0f, (float)idx, 0.0f, 1.2f, 1.2f, 1.2f);
+                m4_trs(&im, sg->x + irx * sg->isl_side, -14.0f + sinf(g_time + idx) * 0.5f,
+                       sg->z + irz * sg->isl_side, 0.0f, (float)idx, 0.0f, 0.95f, 0.95f, 0.95f);
                 gfx_draw_mesh(&m_island, &im);
             }
         }
@@ -675,7 +683,8 @@ int main(int argc, char **argv) {
             float roll = (p_lane_tgt - p_lane) * -0.45f;
             float sy = (p_slide_tm > 0.0f) ? 0.55f : 1.0f;
             Mat4 pm;
-            m4_trs(&pm, px, p_y + bob, pz, pitch, p_yaw + PI, roll, 1.05f, 1.05f * sy, 1.05f);
+            float cyo = (g_char_idx == 1) ? 0.75f : 0.0f;
+            m4_trs(&pm, px, p_y + bob + cyo, pz, pitch, p_yaw + PI, roll, 1.25f, 1.25f * sy, 1.25f);
             gfx_draw_mesh(cmesh, &pm);
         }
 
