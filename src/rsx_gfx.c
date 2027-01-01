@@ -483,3 +483,93 @@ void gfx_end_hud(void) {
     }
     gfx_set_depth(1, 1);
 }
+
+
+static void upload_submesh(T2Mesh *out, const RsxVert *src, u32 nv) {
+    memset(out, 0, sizeof *out);
+    if (!nv) return;
+    RsxVert *vb = (RsxVert *)rsxMemalign(64, (size_t)nv * sizeof(RsxVert));
+    if (!vb) return;
+    volatile u32 *d = (volatile u32 *)vb;
+    const u32 *sp = (const u32 *)src;
+    u32 words = nv * (u32)(sizeof(RsxVert) / 4);
+    for (u32 i = 0; i < words; i++) d[i] = sp[i];
+    __asm__ volatile("eieio" ::: "memory");
+    out->vb = vb;
+    out->nverts = nv;
+    rsxAddressToOffset(vb, &out->voff);
+    rsxInvalidateVertexCache(ctx);
+    out->ok = 1;
+}
+
+int char_rig_load(CharRig *rig, const char *rel_path) {
+    memset(rig, 0, sizeof *rig);
+    char path[256];
+    snprintf(path, sizeof path, "%s/%s", DATA_ROOT, rel_path);
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    u32 hdr[2];
+    float bbox[6];
+    if (fread(hdr, 4, 2, f) != 2 || memcmp(&hdr[0], "T2MS", 4) != 0) { fclose(f); return 0; }
+    if (fread(bbox, 4, 6, f) != 6) { fclose(f); return 0; }
+    u32 nv = hdr[1];
+    if (!nv || nv > 100000 || (nv % 3) != 0) { fclose(f); return 0; }
+
+    DiskVert *dv = (DiskVert *)malloc((size_t)nv * sizeof(DiskVert));
+    if (!dv) { fclose(f); return 0; }
+    if (fread(dv, sizeof(DiskVert), nv, f) != nv) { free(dv); fclose(f); return 0; }
+    fclose(f);
+
+    float min_y = bbox[1], max_y = bbox[4];
+    float H = max_y - min_y;
+    if (H < 0.2f) H = 1.2f;
+    float hip_y = 0.46f * H;
+    float sh_y  = 0.78f * H;
+    float sh_x  = 0.16f;
+    rig->hip_y = hip_y;
+    rig->sh_y  = sh_y;
+    rig->sh_x  = sh_x;
+
+    RsxVert *parts[5];
+    u32 cnt[5] = {0,0,0,0,0};
+    for (int k = 0; k < 5; k++) parts[k] = (RsxVert *)malloc((size_t)nv * sizeof(RsxVert));
+
+    for (u32 i = 0; i < nv; i += 3) {
+        float cx = (dv[i].x + dv[i+1].x + dv[i+2].x) * (1.0f / 3.0f);
+        float cy = ((dv[i].y + dv[i+1].y + dv[i+2].y) * (1.0f / 3.0f)) - min_y;
+        int pid = 0;
+        float px = 0.0f, py = 0.0f;
+        if (cy < hip_y) {
+            if (cx < 0.0f) { pid = 3; px = -0.09f; py = hip_y; }
+            else           { pid = 4; px =  0.09f; py = hip_y; }
+        } else if (cx < -sh_x && cy < 0.90f * H) {
+            pid = 1; px = -sh_x; py = sh_y;
+        } else if (cx >  sh_x && cy < 0.90f * H) {
+            pid = 2; px =  sh_x; py = sh_y;
+        }
+        if (!parts[pid]) continue;
+        for (int j = 0; j < 3; j++) {
+            DiskVert *s0 = &dv[i + j];
+            RsxVert *o = &parts[pid][cnt[pid]++];
+            o->x = s0->x - px;
+            o->y = (s0->y - min_y) - py;
+            o->z = s0->z;
+            o->r = s0->r * (1.0f / 255.0f);
+            o->g = s0->g * (1.0f / 255.0f);
+            o->b = s0->b * (1.0f / 255.0f);
+            o->a = s0->a * (1.0f / 255.0f);
+            o->u = s0->u;
+            o->v = s0->v;
+        }
+    }
+    free(dv);
+
+    upload_submesh(&rig->torso, parts[0], cnt[0]);
+    upload_submesh(&rig->arm_l, parts[1], cnt[1]);
+    upload_submesh(&rig->arm_r, parts[2], cnt[2]);
+    upload_submesh(&rig->leg_l, parts[3], cnt[3]);
+    upload_submesh(&rig->leg_r, parts[4], cnt[4]);
+    for (int k = 0; k < 5; k++) free(parts[k]);
+    rig->ok = rig->torso.ok;
+    return rig->ok;
+}

@@ -72,6 +72,14 @@ void gfx_end_hud(void);
 
 int mesh_load(T2Mesh *out, const char *rel_path);
 int tex_load(T2Tex *out, const char *rel_path);
+typedef struct {
+    T2Mesh torso, arm_l, arm_r, leg_l, leg_r;
+    float hip_y, sh_y, sh_x;
+    int ok;
+} CharRig;
+
+int char_rig_load(CharRig *rig, const char *rel_path);
+
 
 /* Input */
 void input_init(void);
