@@ -39,6 +39,9 @@ static T2Mesh m_sky, m_open, m_str[5], m_bridge, m_gap_s, m_gap_l;
 static T2Mesh m_jump, m_slide, m_stumble, m_turn_l, m_turn_r, m_island;
 static CharRig rig_guy, rig_scarlett;
 static T2Mesh m_guy, m_scarlett, m_monkey, m_idol;
+static T2Tex tx_lightmap;
+static T2Anim a_guy_run, a_guy_jump, a_guy_slide, a_guy_idle, a_guy_death, a_monkey_run;
+static float g_anim_tm = 0.0f, g_death_tm = 0.0f;
 static T2Mesh m_coin_g, m_coin_r, m_coin_b, m_gem, m_shield, m_magnet, m_boost;
 
 static T2Snd s_step[4], s_turn, s_coin, s_jump, s_land, s_trip, s_slide;
@@ -328,6 +331,13 @@ static void load_all_assets(void) {
     mesh_load(&m_scarlett, "mesh/ScarlettFox.t2m");
     char_rig_load(&rig_scarlett, "mesh/ScarlettFox.t2m");
     mesh_load(&m_monkey,   "mesh/skull_monkey.t2m");
+    tex_load(&tx_lightmap, "tex/machu_lightmaps.t2t");
+    anim_load(&a_guy_run,    "anims/guy_run.t2va");
+    anim_load(&a_guy_jump,   "anims/guy_jump.t2va");
+    anim_load(&a_guy_slide,  "anims/guy_slide.t2va");
+    anim_load(&a_guy_idle,   "anims/guy_idle.t2va");
+    anim_load(&a_guy_death,  "anims/guy_death.t2va");
+    anim_load(&a_monkey_run, "anims/monkey_run.t2va");
     mesh_load(&m_idol,     "mesh/idol.t2m");
 
     mesh_load(&m_coin_g,   "mesh/coin_gold.t2m");
@@ -636,6 +646,7 @@ int main(int argc, char **argv) {
         gfx_set_fog(0);
 
         /* 1. Sky Summit Skybox */
+        gfx_bind_lightmap(NULL);
         if (m_sky.ok && tx_sky.ok) {
             gfx_set_depth(0, 0);
             gfx_bind_tex(&tx_sky);
@@ -645,53 +656,24 @@ int main(int argc, char **argv) {
             gfx_set_depth(1, 1);
         }
 
-        /* 2. Sky Summit Track & Floating Islands */
+        /* 2. Authentic Lightmapped Sky Summit Track & Floating Islands (ZERO procedural boxes!) */
         gfx_set_fog(1);
         gfx_bind_tex(&tx_machu);
+        gfx_bind_lightmap(&tx_lightmap);
         for (int i = 0; i < seg_count; i++) {
             int idx = (seg_head + i) % MAX_SEGS;
             TrackSeg *sg = &segs[idx];
             float syaw = dir_yaw(sg->dir);
-            if (sg->obs == OBS_TURN_L || sg->obs == OBS_TURN_R) {
-                Mat4 jm;
-                m4_trs(&jm, sg->x, -0.60f, sg->z, 0.0f, syaw, 0.0f, 3.8f, 1.2f, 3.8f);
-                gfx_draw_box(&jm);
-            } else if (sg->mesh && sg->mesh->ok) {
+            const T2Mesh *tm = sg->mesh;
+            if (sg->obs == OBS_TURN_L && m_turn_l.ok) tm = &m_turn_l;
+            else if (sg->obs == OBS_TURN_R && m_turn_r.ok) tm = &m_turn_r;
+            else if (sg->obs == OBS_JUMP && m_jump.ok) tm = &m_jump;
+            else if (sg->obs == OBS_SLIDE && m_slide.ok) tm = &m_slide;
+            if (tm && tm->ok) {
                 Mat4 mm;
-                m4_trs(&mm, sg->x, sg->y, sg->z, 0.0f, syaw, 0.0f, 1.0f, 1.0f, 1.0f);
-                gfx_draw_mesh(sg->mesh, &mm);
-                if (sg->obs != OBS_GAP && sg->mesh != &m_bridge) {
-                    float cfx2, cfz2, crx2, crz2;
-                    dir_vec(sg->dir, &cfx2, &cfz2, &crx2, &crz2);
-                    Mat4 cb;
-                    m4_trs(&cb, sg->x - crx2 * 1.85f, 0.12f, sg->z - crz2 * 1.85f, 0.0f, syaw, 0.0f, 0.35f, 0.45f, sg->len);
-                    gfx_draw_box(&cb);
-                    m4_trs(&cb, sg->x + crx2 * 1.85f, 0.12f, sg->z + crz2 * 1.85f, 0.0f, syaw, 0.0f, 0.35f, 0.45f, sg->len);
-                    gfx_draw_box(&cb);
-                    if ((idx % 3) == 0) {
-                        m4_trs(&cb, sg->x - crx2 * 2.15f, 1.35f, sg->z - crz2 * 2.15f, 0.0f, syaw, 0.0f, 0.55f, 2.7f, 0.55f);
-                        gfx_draw_box(&cb);
-                        m4_trs(&cb, sg->x + crx2 * 2.15f, 1.35f, sg->z + crz2 * 2.15f, 0.0f, syaw, 0.0f, 0.55f, 2.7f, 0.55f);
-                        gfx_draw_box(&cb);
-                    }
-                }
-                if (sg->obs == OBS_JUMP) {
-                    Mat4 ob;
-                    m4_trs(&ob, sg->x, 0.42f, sg->z, 0.0f, syaw, 0.0f, 3.3f, 0.84f, 0.48f);
-                    gfx_draw_box(&ob);
-                } else if (sg->obs == OBS_SLIDE) {
-                    float sfx, sfz, srx, srz;
-                    dir_vec(sg->dir, &sfx, &sfz, &srx, &srz);
-                    Mat4 ob;
-                    m4_trs(&ob, sg->x, 1.75f, sg->z, 0.0f, syaw, 0.0f, 3.6f, 0.85f, 0.55f);
-                    gfx_draw_box(&ob);
-                    m4_trs(&ob, sg->x - srx * 1.65f, 1.05f, sg->z - srz * 1.65f, 0.0f, syaw, 0.0f, 0.45f, 2.2f, 0.55f);
-                    gfx_draw_box(&ob);
-                    m4_trs(&ob, sg->x + srx * 1.65f, 1.05f, sg->z + srz * 1.65f, 0.0f, syaw, 0.0f, 0.45f, 2.2f, 0.55f);
-                    gfx_draw_box(&ob);
-                }
+                m4_trs(&mm, sg->x, 0.0f, sg->z, 0.0f, syaw, 0.0f, 1.0f, 1.0f, 1.0f);
+                gfx_draw_mesh(tm, &mm);
             }
-
             if (sg->has_island && m_island.ok) {
                 float ifx, ifz, irx, irz;
                 dir_vec(sg->dir, &ifx, &ifz, &irx, &irz);
@@ -701,6 +683,7 @@ int main(int argc, char **argv) {
                 gfx_draw_mesh(&m_island, &im);
             }
         }
+        gfx_bind_lightmap(NULL);
 
         /* 3. Temple Idol at Opening Shrine */
         if (m_idol.ok && tx_idol.ok && g_state == STATE_TITLE) {
@@ -728,44 +711,42 @@ int main(int argc, char **argv) {
             gfx_draw_mesh(pm, &cm);
         }
 
-        /* 5. Player Character — 5-part 60 FPS Animated Rig (No T-Pose!) */
-        const CharRig *crig = (g_char_idx == 0) ? &rig_guy : &rig_scarlett;
-        const T2Tex   *ctex = (g_char_idx == 0) ? &tx_guy  : &tx_scarlett;
-        if (crig->ok) {
+        /* 5. Authentic 31-Bone Skeletal Animated Guy Dangerous */
+        if (g_state == STATE_GAMEOVER) g_death_tm += 0.0167f;
+        else g_death_tm = 0.0f;
+        g_anim_tm += 0.0167f * (0.85f + p_speed * 0.032f);
+        {
+            const T2Tex *ctex = (g_char_idx == 0) ? &tx_guy : &tx_scarlett;
             gfx_bind_tex(ctex);
-            float cyc = g_time * (11.5f + p_speed * 0.25f);
-            float run_s = (g_state == STATE_PLAY && p_on_ground && p_slide_tm <= 0.0f) ? 1.0f : 0.0f;
-            float bob = run_s * fabsf(sinf(cyc)) * 0.10f;
-            float leg_a = (p_slide_tm > 0.0f) ? 0.95f : (!p_on_ground ? 0.55f : (run_s * sinf(cyc) * 0.78f));
-            float arm_a = (p_slide_tm > 0.0f) ? -0.4f : (!p_on_ground ? -0.7f : (run_s * sinf(cyc) * 0.72f));
-            float pitch = (p_slide_tm > 0.0f) ? -1.10f : ((g_state == STATE_PLAY) ? 0.18f : 0.0f);
-            float roll  = (p_lane_tgt - p_lane) * -0.40f;
-            float y_base = (p_slide_tm > 0.0f) ? (p_y + 0.25f) : (p_y + bob);
-            Mat4 base, part, mm;
-            m4_trs(&base, px, y_base, pz, pitch, p_yaw + PI, roll, 1.35f, 1.35f, 1.35f);
-
-            gfx_draw_mesh(&crig->torso, &base);
-            m4_trs(&part, -0.09f, crig->hip_y, 0.0f,  leg_a, 0.0f, 0.0f, 1,1,1);
-            m4_mul(&mm, &base, &part); gfx_draw_mesh(&crig->leg_l, &mm);
-            m4_trs(&part,  0.09f, crig->hip_y, 0.0f, -leg_a, 0.0f, 0.0f, 1,1,1);
-            m4_mul(&mm, &base, &part); gfx_draw_mesh(&crig->leg_r, &mm);
-            m4_trs(&part, -crig->sh_x, crig->sh_y, 0.0f, -arm_a, 0.0f,  0.96f, 1,1,1);
-            m4_mul(&mm, &base, &part); gfx_draw_mesh(&crig->arm_l, &mm);
-            m4_trs(&part,  crig->sh_x, crig->sh_y, 0.0f,  arm_a, 0.0f, -0.96f, 1,1,1);
-            m4_mul(&mm, &base, &part); gfx_draw_mesh(&crig->arm_r, &mm);
+            float roll = (p_lane_tgt - p_lane) * -0.30f;
+            Mat4 pm;
+            m4_trs(&pm, px, p_y, pz, 0.0f, p_yaw + PI, roll, 1.42f, 1.42f, 1.42f);
+            if (g_state == STATE_TITLE && a_guy_idle.ok) {
+                gfx_draw_anim(&a_guy_idle, g_time, 1, &pm);
+            } else if (g_state == STATE_GAMEOVER && a_guy_death.ok) {
+                gfx_draw_anim(&a_guy_death, g_death_tm, 0, &pm);
+            } else if (p_slide_tm > 0.0f && a_guy_slide.ok) {
+                gfx_draw_anim(&a_guy_slide, g_time, 1, &pm);
+            } else if (!p_on_ground && a_guy_jump.ok) {
+                gfx_draw_anim(&a_guy_jump, g_time * 1.15f, 1, &pm);
+            } else if (a_guy_run.ok) {
+                gfx_draw_anim(&a_guy_run, g_anim_tm, 1, &pm);
+            }
         }
 
-        /* 6. Giant Demon Monkey Chase! */
-        if (m_monkey.ok && monkey_dist < 8.0f) {
+        /* 6. Authentic 34-Bone Skeletal Animated Evil Demon Monkey */
+        if (monkey_dist < 9.0f) {
             gfx_bind_tex(&tx_monkey);
-            float mx = px - fx * monkey_dist;
-            float mz = pz - fz * monkey_dist;
-            float mbob = fabsf(sinf(g_time * 11.0f)) * 0.35f;
+            float mmd = (monkey_dist < 2.3f) ? 2.3f : monkey_dist;
+            float mx = px - fx * mmd;
+            float mz = pz - fz * mmd;
             Mat4 km;
-            float mmd = (monkey_dist < 2.2f) ? 2.2f : monkey_dist;
-            mx = px - fx * mmd; mz = pz - fz * mmd;
-            m4_trs(&km, mx, 0.80f + mbob, mz, 0.10f, p_yaw + PI, 0.0f, 0.88f, 0.88f, 0.88f);
-            gfx_draw_mesh(&m_monkey, &km);
+            m4_trs(&km, mx, 0.0f, mz, 0.0f, p_yaw + PI, 0.0f, 0.92f, 0.92f, 0.92f);
+            if (a_monkey_run.ok) {
+                gfx_draw_anim(&a_monkey_run, g_anim_tm * 0.95f, 1, &km);
+            } else if (m_monkey.ok) {
+                gfx_draw_mesh(&m_monkey, &km);
+            }
         }
 
         /* ---- 2D HUD ---- */

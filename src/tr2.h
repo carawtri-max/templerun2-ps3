@@ -8,6 +8,7 @@ typedef struct {
     float x, y, z;
     float r, g, b, a;
     float u, v;
+    float u2, v2;
 } RsxVert;
 
 typedef struct {
@@ -16,6 +17,7 @@ typedef struct {
     u32 nverts;
     float min_x, min_y, min_z;
     float max_x, max_y, max_z;
+    int has_lm;
     int ok;
 } T2Mesh;
 
@@ -81,6 +83,23 @@ typedef struct {
 } CharRig;
 
 int char_rig_load(CharRig *rig, const char *rel_path);
+
+typedef struct {
+    u32 nframes, ntris, nuniq;
+    float duration;
+    float *uvs;
+    u16 *tris;
+    float *frames;
+    RsxVert *vram[2];
+    u32 voff[2];
+    RsxVert *ram_vb;
+    int ok;
+} T2Anim;
+
+void gfx_bind_lightmap(const T2Tex *t);
+int anim_load(T2Anim *out, const char *rel_path);
+void gfx_draw_anim(T2Anim *a, float time_sec, int loop, const Mat4 *model);
+
 
 
 /* Input */

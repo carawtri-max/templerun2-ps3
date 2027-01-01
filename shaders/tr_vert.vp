@@ -14,6 +14,7 @@ MOV R1, c[10];
 MUL R1.xy, v[8], R1;
 ADD R1.xy, R1, c[10].zwzw;
 MOV o[TEX0], R1;
+MOV o[TEX3], v[9];
 DP4 R1.z, v[0], c[6];
 ADD R1.x, -R1.z, -c[8].x;
 MUL R1.x, R1.x, c[8].y;

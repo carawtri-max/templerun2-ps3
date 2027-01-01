@@ -32,6 +32,7 @@ static rsxProgramConst *c_mvp = NULL, *c_mv = NULL, *c_fog = NULL, *c_fogc = NUL
 
 static Mat4 g_vp, g_view, g_ortho;
 static const T2Tex *g_bound_tex = NULL;
+static const T2Tex *g_bound_lm = NULL;
 static T2Tex g_white_tex;
 
 #define HUD_MAX_VERTS 16384
@@ -323,6 +324,34 @@ void gfx_bind_tex(const T2Tex *t) {
     rsxTextureWrapMode(ctx, 0, GCM_TEXTURE_REPEAT, GCM_TEXTURE_REPEAT, GCM_TEXTURE_CLAMP_TO_EDGE, 0, GCM_TEXTURE_ZFUNC_LESS, 0);
 }
 
+
+void gfx_bind_lightmap(const T2Tex *t) {
+    if (!t || !t->ok) t = &g_white_tex;
+    if (g_bound_lm == t) return;
+    g_bound_lm = t;
+    gcmTexture tex;
+    memset(&tex, 0, sizeof tex);
+    tex.format = GCM_TEXTURE_FORMAT_A8R8G8B8 | GCM_TEXTURE_FORMAT_LIN;
+    tex.mipmap = 1;
+    tex.dimension = GCM_TEXTURE_DIMS_2D;
+    tex.cubemap = GCM_FALSE;
+    tex.remap =
+        (GCM_TEXTURE_REMAP_TYPE_REMAP << GCM_TEXTURE_REMAP_TYPE_B_SHIFT) |
+        (GCM_TEXTURE_REMAP_TYPE_REMAP << GCM_TEXTURE_REMAP_TYPE_G_SHIFT) |
+        (GCM_TEXTURE_REMAP_TYPE_REMAP << GCM_TEXTURE_REMAP_TYPE_R_SHIFT) |
+        (GCM_TEXTURE_REMAP_TYPE_REMAP << GCM_TEXTURE_REMAP_TYPE_A_SHIFT) |
+        (GCM_TEXTURE_REMAP_COLOR_B << GCM_TEXTURE_REMAP_COLOR_B_SHIFT) |
+        (GCM_TEXTURE_REMAP_COLOR_G << GCM_TEXTURE_REMAP_COLOR_G_SHIFT) |
+        (GCM_TEXTURE_REMAP_COLOR_R << GCM_TEXTURE_REMAP_COLOR_R_SHIFT) |
+        (GCM_TEXTURE_REMAP_COLOR_A << GCM_TEXTURE_REMAP_COLOR_A_SHIFT);
+    tex.width = t->w; tex.height = t->h; tex.depth = 1;
+    tex.location = GCM_LOCATION_RSX; tex.pitch = t->w * 4; tex.offset = t->offset;
+    rsxLoadTexture(ctx, 1, &tex);
+    rsxTextureControl(ctx, 1, GCM_TRUE, 0 << 8, 12 << 8, GCM_TEXTURE_MAX_ANISO_4);
+    rsxTextureFilter(ctx, 1, 0, GCM_TEXTURE_LINEAR, GCM_TEXTURE_LINEAR, GCM_TEXTURE_CONVOLUTION_QUINCUNX);
+    rsxTextureWrapMode(ctx, 1, GCM_TEXTURE_CLAMP_TO_EDGE, GCM_TEXTURE_CLAMP_TO_EDGE, GCM_TEXTURE_CLAMP_TO_EDGE, 0, GCM_TEXTURE_ZFUNC_LESS, 0);
+}
+
 void gfx_draw_mesh(const T2Mesh *m, const Mat4 *model) {
     if (!m || !m->ok || !m->nverts) return;
     Mat4 mvp, mv;
@@ -333,6 +362,7 @@ void gfx_draw_mesh(const T2Mesh *m, const Mat4 *model) {
     rsxBindVertexArrayAttrib(ctx, 0, 0, m->voff + 0,  sizeof(RsxVert), 3, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
     rsxBindVertexArrayAttrib(ctx, 3, 0, m->voff + 12, sizeof(RsxVert), 4, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
     rsxBindVertexArrayAttrib(ctx, 8, 0, m->voff + 28, sizeof(RsxVert), 2, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
+    rsxBindVertexArrayAttrib(ctx, 9, 0, m->voff + 36, sizeof(RsxVert), 2, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
     rsxDrawVertexArray(ctx, GCM_TYPE_TRIANGLES, 0, m->nverts);
 }
 
@@ -341,6 +371,11 @@ typedef struct __attribute__((packed)) {
     u8 r, g, b, a;
 } DiskVert;
 
+typedef struct __attribute__((packed)) {
+    float x, y, z, u, v, u2, v2;
+    u8 r, g, b, a;
+} DiskVert2;
+
 int mesh_load(T2Mesh *out, const char *rel_path) {
     memset(out, 0, sizeof *out);
     char path[256];
@@ -348,8 +383,13 @@ int mesh_load(T2Mesh *out, const char *rel_path) {
     FILE *f = fopen(path, "rb");
     if (!f) return 0;
     u32 hdr[2];
+    if (fread(hdr, 4, 2, f) != 2) { fclose(f); return 0; }
+    int is_v2 = (memcmp(&hdr[0], "T2M2", 4) == 0);
+    int is_v1 = (memcmp(&hdr[0], "T2MS", 4) == 0);
+    if (!is_v1 && !is_v2) { fclose(f); return 0; }
+    u32 flags = 0;
+    if (is_v2 && fread(&flags, 4, 1, f) != 1) { fclose(f); return 0; }
     float bbox[6];
-    if (fread(hdr, 4, 2, f) != 2 || memcmp(&hdr[0], "T2MS", 4) != 0) { fclose(f); return 0; }
     if (fread(bbox, 4, 6, f) != 6) { fclose(f); return 0; }
     u32 nv = hdr[1];
     if (!nv || nv > 200000) { fclose(f); return 0; }
@@ -357,28 +397,47 @@ int mesh_load(T2Mesh *out, const char *rel_path) {
     RsxVert *vb = (RsxVert *)rsxMemalign(64, (size_t)nv * sizeof(RsxVert));
     if (!vb) { fclose(f); return 0; }
 
-    DiskVert chunk[512];
-    u32 done = 0;
-    while (done < nv) {
-        u32 n = nv - done;
-        if (n > 512) n = 512;
-        if (fread(chunk, sizeof(DiskVert), n, f) != n) { fclose(f); return 0; }
-        for (u32 i = 0; i < n; i++) {
-            RsxVert *d = &vb[done + i];
-            d->x = chunk[i].x; d->y = chunk[i].y; d->z = chunk[i].z;
-            float cr = chunk[i].r * (0.96f / 255.0f);
-            float cg = chunk[i].g * (0.88f / 255.0f);
-            float cb = chunk[i].b * (0.74f / 255.0f);
-            d->r = cr; d->g = cg; d->b = cb;
-            d->a = chunk[i].a * (1.0f / 255.0f);
-            d->u = chunk[i].u; d->v = chunk[i].v;
+    if (is_v2) {
+        DiskVert2 chunk[512];
+        u32 done = 0;
+        while (done < nv) {
+            u32 n = nv - done; if (n > 512) n = 512;
+            if (fread(chunk, sizeof(DiskVert2), n, f) != n) { fclose(f); return 0; }
+            for (u32 i = 0; i < n; i++) {
+                RsxVert *d = &vb[done + i];
+                d->x = chunk[i].x; d->y = chunk[i].y; d->z = chunk[i].z;
+                d->r = chunk[i].r * (1.0f / 255.0f);
+                d->g = chunk[i].g * (1.0f / 255.0f);
+                d->b = chunk[i].b * (1.0f / 255.0f);
+                d->a = chunk[i].a * (1.0f / 255.0f);
+                d->u = chunk[i].u; d->v = chunk[i].v;
+                d->u2 = chunk[i].u2; d->v2 = chunk[i].v2;
+            }
+            done += n;
         }
-        done += n;
+        out->has_lm = (flags & 1) ? 1 : 0;
+    } else {
+        DiskVert chunk[512];
+        u32 done = 0;
+        while (done < nv) {
+            u32 n = nv - done; if (n > 512) n = 512;
+            if (fread(chunk, sizeof(DiskVert), n, f) != n) { fclose(f); return 0; }
+            for (u32 i = 0; i < n; i++) {
+                RsxVert *d = &vb[done + i];
+                d->x = chunk[i].x; d->y = chunk[i].y; d->z = chunk[i].z;
+                d->r = chunk[i].r * (1.0f / 255.0f);
+                d->g = chunk[i].g * (1.0f / 255.0f);
+                d->b = chunk[i].b * (1.0f / 255.0f);
+                d->a = chunk[i].a * (1.0f / 255.0f);
+                d->u = chunk[i].u; d->v = chunk[i].v;
+                d->u2 = 0.5f; d->v2 = 0.5f;
+            }
+            done += n;
+        }
     }
     fclose(f);
     __asm__ volatile("eieio" ::: "memory");
-    out->vb = vb;
-    out->nverts = nv;
+    out->vb = vb; out->nverts = nv;
     out->min_x = bbox[0]; out->min_y = bbox[1]; out->min_z = bbox[2];
     out->max_x = bbox[3]; out->max_y = bbox[4]; out->max_z = bbox[5];
     rsxAddressToOffset(vb, &out->voff);
@@ -426,6 +485,7 @@ void gfx_begin_hud(void) {
     gfx_set_fog(0);
     gfx_set_depth(0, 0);
     gfx_bind_tex(&g_white_tex);
+    gfx_bind_lightmap(NULL);
     if (c_mvp) rsxSetVertexProgramParameter(ctx, vpo, c_mvp, g_ortho.m);
 }
 
@@ -491,6 +551,7 @@ void gfx_end_hud(void) {
         rsxBindVertexArrayAttrib(ctx, 0, 0, hud_voff[cur_fb] + 0,  sizeof(RsxVert), 3, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
         rsxBindVertexArrayAttrib(ctx, 3, 0, hud_voff[cur_fb] + 12, sizeof(RsxVert), 4, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
         rsxBindVertexArrayAttrib(ctx, 8, 0, hud_voff[cur_fb] + 28, sizeof(RsxVert), 2, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
+        rsxBindVertexArrayAttrib(ctx, 9, 0, hud_voff[cur_fb] + 36, sizeof(RsxVert), 2, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
         rsxDrawVertexArray(ctx, GCM_TYPE_TRIANGLES, 0, hud_count);
     }
     gfx_set_depth(1, 1);
@@ -613,4 +674,109 @@ void gfx_draw_box(const Mat4 *model) {
         upload_submesh(&g_box_mesh, v, 36);
     }
     gfx_draw_mesh(&g_box_mesh, model);
+}
+
+int anim_load(T2Anim *out, const char *rel_path) {
+    memset(out, 0, sizeof *out);
+    char path[256];
+    snprintf(path, sizeof path, "%s/%s", DATA_ROOT, rel_path);
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    u32 hdr[4];
+    float dur = 0.5f;
+    if (fread(hdr, 4, 4, f) != 4 || memcmp(&hdr[0], "T2VA", 4) != 0) { fclose(f); return 0; }
+    if (fread(&dur, 4, 1, f) != 1) { fclose(f); return 0; }
+    u32 nf = hdr[1], nt = hdr[2], nu = hdr[3];
+    if (!nf || !nt || !nu || nt > 10000 || nu > 8000) { fclose(f); return 0; }
+    out->uvs    = (float *)malloc((size_t)nu * 2 * sizeof(float));
+    out->tris   = (u16 *)malloc((size_t)nt * 3 * sizeof(u16));
+    out->frames = (float *)malloc((size_t)nf * nu * 3 * sizeof(float));
+    out->ram_vb = (RsxVert *)malloc((size_t)nt * 3 * sizeof(RsxVert));
+    out->vram[0] = (RsxVert *)rsxMemalign(64, (size_t)nt * 3 * sizeof(RsxVert));
+    out->vram[1] = (RsxVert *)rsxMemalign(64, (size_t)nt * 3 * sizeof(RsxVert));
+    if (!out->uvs || !out->tris || !out->frames || !out->ram_vb || !out->vram[0] || !out->vram[1]) {
+        fclose(f); return 0;
+    }
+    if (fread(out->uvs, 4, (size_t)nu * 2, f) != (size_t)nu * 2 ||
+        fread(out->tris, 2, (size_t)nt * 3, f) != (size_t)nt * 3 ||
+        fread(out->frames, 4, (size_t)nf * nu * 3, f) != (size_t)nf * nu * 3) {
+        fclose(f); return 0;
+    }
+    fclose(f);
+    rsxAddressToOffset(out->vram[0], &out->voff[0]);
+    rsxAddressToOffset(out->vram[1], &out->voff[1]);
+    out->nframes = nf; out->ntris = nt; out->nuniq = nu;
+    out->duration = (dur > 0.05f) ? dur : 0.5f;
+    out->ok = 1;
+    return 1;
+}
+
+void gfx_draw_anim(T2Anim *a, float time_sec, int loop, const Mat4 *model) {
+    if (!a || !a->ok || !a->ntris) return;
+    float u = time_sec / a->duration;
+    if (loop) {
+        u = u - floorf(u);
+        if (u < 0.0f) u += 1.0f;
+    } else {
+        if (u < 0.0f) u = 0.0f;
+        if (u > 0.999f) u = 0.999f;
+    }
+    float fpos = u * (float)(a->nframes - 1);
+    u32 f0 = (u32)fpos;
+    u32 f1 = (f0 + 1 < a->nframes) ? (f0 + 1) : (loop ? 0 : f0);
+    float frac = fpos - (float)f0;
+
+    const float *p0 = a->frames + (size_t)f0 * a->nuniq * 3;
+    const float *p1 = a->frames + (size_t)f1 * a->nuniq * 3;
+    RsxVert *dst = a->ram_vb;
+    for (u32 t = 0; t < a->ntris; t++) {
+        u16 i0 = a->tris[t * 3 + 0];
+        u16 i1 = a->tris[t * 3 + 1];
+        u16 i2 = a->tris[t * 3 + 2];
+        float v0[3], v1[3], v2[3];
+        for (int k = 0; k < 3; k++) {
+            v0[k] = p0[i0 * 3 + k] + frac * (p1[i0 * 3 + k] - p0[i0 * 3 + k]);
+            v1[k] = p0[i1 * 3 + k] + frac * (p1[i1 * 3 + k] - p0[i1 * 3 + k]);
+            v2[k] = p0[i2 * 3 + k] + frac * (p1[i2 * 3 + k] - p0[i2 * 3 + k]);
+        }
+        float ux = v1[0]-v0[0], uy = v1[1]-v0[1], uz = v1[2]-v0[2];
+        float vx = v2[0]-v0[0], vy = v2[1]-v0[1], vz = v2[2]-v0[2];
+        float nx = uy*vz - uz*vy, ny = uz*vx - ux*vz, nz = ux*vy - uy*vx;
+        float nl = sqrtf(nx*nx + ny*ny + nz*nz);
+        float sh = 0.92f;
+        if (nl > 1e-5f) {
+            float d = (nx*0.35f + ny*0.85f + nz*0.38f) / nl;
+            sh = 0.72f + 0.28f * (d > 0.0f ? d : 0.0f);
+        }
+        u16 ids[3] = { i0, i1, i2 };
+        float *vs[3] = { v0, v1, v2 };
+        for (int k = 0; k < 3; k++) {
+            RsxVert *o = &dst[t * 3 + k];
+            o->x = vs[k][0]; o->y = vs[k][1]; o->z = vs[k][2];
+            o->r = sh; o->g = sh; o->b = sh; o->a = 1.0f;
+            o->u = a->uvs[ids[k] * 2 + 0];
+            o->v = a->uvs[ids[k] * 2 + 1];
+            o->u2 = 0.5f; o->v2 = 0.5f;
+        }
+    }
+    /* 32-bit aligned copy to double-buffered VRAM (zero PPU alignment faults) */
+    u32 nwords = (a->ntris * 3 * sizeof(RsxVert)) / 4;
+    const u32 *src32 = (const u32 *)a->ram_vb;
+    volatile u32 *dst32 = (volatile u32 *)a->vram[cur_fb];
+    for (u32 w = 0; w < nwords; w++) dst32[w] = src32[w];
+    __asm__ volatile("eieio" ::: "memory");
+    rsxInvalidateVertexCache(ctx);
+
+    gfx_bind_lightmap(NULL);
+    Mat4 mvp, mv;
+    m4_mul(&mvp, &g_vp, model);
+    m4_mul(&mv, &g_view, model);
+    if (c_mvp) rsxSetVertexProgramParameter(ctx, vpo, c_mvp, mvp.m);
+    if (c_mv)  rsxSetVertexProgramParameter(ctx, vpo, c_mv, mv.m);
+    u32 vo = a->voff[cur_fb];
+    rsxBindVertexArrayAttrib(ctx, 0, 0, vo + 0,  sizeof(RsxVert), 3, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
+    rsxBindVertexArrayAttrib(ctx, 3, 0, vo + 12, sizeof(RsxVert), 4, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
+    rsxBindVertexArrayAttrib(ctx, 8, 0, vo + 28, sizeof(RsxVert), 2, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
+    rsxBindVertexArrayAttrib(ctx, 9, 0, vo + 36, sizeof(RsxVert), 2, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
+    rsxDrawVertexArray(ctx, GCM_TYPE_TRIANGLES, 0, a->ntris * 3);
 }
