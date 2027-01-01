@@ -1,0 +1,9 @@
+apk_data/
+UnityPy/
+dl/
+_pkg_dl/
+out_build/
+pkg/
+*.py
+*.apk
+*.tar.gz

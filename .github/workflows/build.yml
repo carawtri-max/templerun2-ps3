@@ -1,0 +1,33 @@
+name: Build Temple Run 2 PS3 PKG
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ps3:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Compile EBOOT.BIN and PS3 PKG
+        run: |
+          docker run --rm --platform linux/arm64 \
+            -v "$PWD:/build" -w /build \
+            zeldin/ps3dev-docker:latest \
+            bash -lc "make && make pkg && ls -lh *.pkg *.self"
+
+      - name: Publish PKG to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Temple Run 2 PS3 Latest" --notes "Auto-built PS3HEN PKG"
+          gh release upload latest templerun2_ps3.pkg templerun2_ps3.gnpdrm.pkg templerun2_ps3.self --clobber
