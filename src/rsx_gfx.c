@@ -30,7 +30,7 @@ static void *vp_ucode = NULL, *fp_vram = NULL;
 static u32 fp_offset = 0;
 static rsxProgramConst *c_mvp = NULL, *c_mv = NULL, *c_fog = NULL, *c_fogc = NULL, *c_uv = NULL;
 
-static Mat4 g_vp, g_ortho;
+static Mat4 g_vp, g_view, g_ortho;
 static const T2Tex *g_bound_tex = NULL;
 static T2Tex g_white_tex;
 
@@ -277,7 +277,13 @@ void gfx_end(void) {
     first_frame = 0;
 }
 
-void gfx_set_3d(const Mat4 *vp) { g_vp = *vp; }
+void gfx_set_3d(const Mat4 *vp, const Mat4 *view) { g_vp = *vp; g_view = *view; }
+void gfx_set_fog(int enable) {
+    float fog_p[4] = { 26.0f, 1.0f / 80.0f, enable ? 0.78f : 0.0f, 0.0f };
+    float fog_c[4] = { 0.34f, 0.62f, 0.88f, 1.0f };
+    if (c_fog)  rsxSetVertexProgramParameter(ctx, vpo, c_fog, fog_p);
+    if (c_fogc) rsxSetVertexProgramParameter(ctx, vpo, c_fogc, fog_c);
+}
 
 void gfx_set_depth(int test_en, int write_en) {
     rsxSetDepthTestEnable(ctx, test_en ? GCM_TRUE : GCM_FALSE);
@@ -319,9 +325,11 @@ void gfx_bind_tex(const T2Tex *t) {
 
 void gfx_draw_mesh(const T2Mesh *m, const Mat4 *model) {
     if (!m || !m->ok || !m->nverts) return;
-    Mat4 mvp;
+    Mat4 mvp, mv;
     m4_mul(&mvp, &g_vp, model);
+    m4_mul(&mv, &g_view, model);
     if (c_mvp) rsxSetVertexProgramParameter(ctx, vpo, c_mvp, mvp.m);
+    if (c_mv)  rsxSetVertexProgramParameter(ctx, vpo, c_mv, mv.m);
     rsxBindVertexArrayAttrib(ctx, 0, 0, m->voff + 0,  sizeof(RsxVert), 3, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
     rsxBindVertexArrayAttrib(ctx, 3, 0, m->voff + 12, sizeof(RsxVert), 4, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
     rsxBindVertexArrayAttrib(ctx, 8, 0, m->voff + 28, sizeof(RsxVert), 2, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
@@ -358,8 +366,8 @@ int mesh_load(T2Mesh *out, const char *rel_path) {
         for (u32 i = 0; i < n; i++) {
             RsxVert *d = &vb[done + i];
             d->x = chunk[i].x; d->y = chunk[i].y; d->z = chunk[i].z;
-            float cr = chunk[i].r * (0.86f / 255.0f);
-            float cg = chunk[i].g * (0.82f / 255.0f);
+            float cr = chunk[i].r * (0.96f / 255.0f);
+            float cg = chunk[i].g * (0.88f / 255.0f);
             float cb = chunk[i].b * (0.74f / 255.0f);
             d->r = cr; d->g = cg; d->b = cb;
             d->a = chunk[i].a * (1.0f / 255.0f);
@@ -415,6 +423,7 @@ int tex_load(T2Tex *out, const char *rel_path) {
 
 void gfx_begin_hud(void) {
     hud_count = 0;
+    gfx_set_fog(0);
     gfx_set_depth(0, 0);
     gfx_bind_tex(&g_white_tex);
     if (c_mvp) rsxSetVertexProgramParameter(ctx, vpo, c_mvp, g_ortho.m);

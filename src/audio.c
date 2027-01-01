@@ -69,7 +69,7 @@ void audio_init(void) {
     memset(&p, 0, sizeof p);
     p.numChannels = AUDIO_PORT_2CH;
     p.numBlocks = AUDIO_BLOCK_8;
-    p.attrib = 0;
+    p.attrib = 0x1000; /* AUDIO_PORT_INITLEVEL */
     p.level = 1.0f;
     if (audioPortOpen(&p, &g_port) != 0) return;
     audioGetPortConfig(g_port, &g_cfg);

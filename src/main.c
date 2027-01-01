@@ -6,7 +6,7 @@
 #include <string.h>
 
 #define PI 3.14159265f
-#define MAX_SEGS 28
+#define MAX_SEGS 36
 #define MAX_COINS 96
 
 enum { STATE_TITLE = 0, STATE_PLAY, STATE_PAUSE, STATE_DEAD };
@@ -255,7 +255,7 @@ static void reset_run(void) {
     seg_head = 0; seg_count = 0;
     gen_x = 0; gen_z = 0; gen_dir = 0; gen_total = 0;
     rng_s ^= (u32)(g_time * 10000.0f) + 0x9E3779B9u;
-    for (int i = 0; i < 20; i++) push_segment();
+    for (int i = 0; i < 28; i++) push_segment();
 
     cur_seg = 0;
     seg_t = 4.0f;
@@ -630,9 +630,10 @@ int main(int argc, char **argv) {
         /* ---- Render Frame ---- */
         static int f1_log = 0;
         if (!f1_log) tr2_log("7: loop gfx_begin");
-        gfx_begin(0xFF2E7FD6u);
+        gfx_begin(0xFF2472CCu);
         if (!f1_log) tr2_log("7a: after gfx_begin");
-        gfx_set_3d(&vp);
+        gfx_set_3d(&vp, &view);
+        gfx_set_fog(0);
 
         /* 1. Sky Summit Skybox */
         if (m_sky.ok && tx_sky.ok) {
@@ -645,6 +646,7 @@ int main(int argc, char **argv) {
         }
 
         /* 2. Sky Summit Track & Floating Islands */
+        gfx_set_fog(1);
         gfx_bind_tex(&tx_machu);
         for (int i = 0; i < seg_count; i++) {
             int idx = (seg_head + i) % MAX_SEGS;
@@ -658,6 +660,21 @@ int main(int argc, char **argv) {
                 Mat4 mm;
                 m4_trs(&mm, sg->x, sg->y, sg->z, 0.0f, syaw, 0.0f, 1.0f, 1.0f, 1.0f);
                 gfx_draw_mesh(sg->mesh, &mm);
+                if (sg->obs != OBS_GAP && sg->mesh != &m_bridge) {
+                    float cfx2, cfz2, crx2, crz2;
+                    dir_vec(sg->dir, &cfx2, &cfz2, &crx2, &crz2);
+                    Mat4 cb;
+                    m4_trs(&cb, sg->x - crx2 * 1.85f, 0.12f, sg->z - crz2 * 1.85f, 0.0f, syaw, 0.0f, 0.35f, 0.45f, sg->len);
+                    gfx_draw_box(&cb);
+                    m4_trs(&cb, sg->x + crx2 * 1.85f, 0.12f, sg->z + crz2 * 1.85f, 0.0f, syaw, 0.0f, 0.35f, 0.45f, sg->len);
+                    gfx_draw_box(&cb);
+                    if ((idx % 3) == 0) {
+                        m4_trs(&cb, sg->x - crx2 * 2.15f, 1.35f, sg->z - crz2 * 2.15f, 0.0f, syaw, 0.0f, 0.55f, 2.7f, 0.55f);
+                        gfx_draw_box(&cb);
+                        m4_trs(&cb, sg->x + crx2 * 2.15f, 1.35f, sg->z + crz2 * 2.15f, 0.0f, syaw, 0.0f, 0.55f, 2.7f, 0.55f);
+                        gfx_draw_box(&cb);
+                    }
+                }
                 if (sg->obs == OBS_JUMP) {
                     Mat4 ob;
                     m4_trs(&ob, sg->x, 0.42f, sg->z, 0.0f, syaw, 0.0f, 3.3f, 0.84f, 0.48f);
@@ -726,11 +743,7 @@ int main(int argc, char **argv) {
             float y_base = (p_slide_tm > 0.0f) ? (p_y + 0.25f) : (p_y + bob);
             Mat4 base, part, mm;
             m4_trs(&base, px, y_base, pz, pitch, p_yaw + PI, roll, 1.35f, 1.35f, 1.35f);
-            Mat4 sh;
-            m4_trs(&sh, px, 0.02f, pz, 0.0f, p_yaw, 0.0f, 0.72f, 0.02f, 0.72f);
-            gfx_bind_tex(NULL);
-            gfx_draw_box(&sh);
-            gfx_bind_tex(ctex);
+
             gfx_draw_mesh(&crig->torso, &base);
             m4_trs(&part, -0.09f, crig->hip_y, 0.0f,  leg_a, 0.0f, 0.0f, 1,1,1);
             m4_mul(&mm, &base, &part); gfx_draw_mesh(&crig->leg_l, &mm);
@@ -751,7 +764,7 @@ int main(int argc, char **argv) {
             Mat4 km;
             float mmd = (monkey_dist < 2.2f) ? 2.2f : monkey_dist;
             mx = px - fx * mmd; mz = pz - fz * mmd;
-            m4_trs(&km, mx, 0.72f + mbob, mz, 0.12f, p_yaw, 0.0f, 0.78f, 0.78f, 0.78f);
+            m4_trs(&km, mx, 0.80f + mbob, mz, 0.10f, p_yaw + PI, 0.0f, 0.88f, 0.88f, 0.88f);
             gfx_draw_mesh(&m_monkey, &km);
         }
 
