@@ -37,6 +37,7 @@ typedef struct {
 static T2Tex tx_machu, tx_sky, tx_guy, tx_scarlett, tx_monkey, tx_idol;
 static T2Mesh m_sky, m_open, m_str[5], m_bridge, m_gap_s, m_gap_l;
 static T2Mesh m_jump, m_slide, m_stumble, m_turn_l, m_turn_r, m_island;
+static CharRig rig_guy, rig_scarlett;
 static T2Mesh m_guy, m_scarlett, m_monkey, m_idol;
 static T2Mesh m_coin_g, m_coin_r, m_coin_b, m_gem, m_shield, m_magnet, m_boost;
 
@@ -163,8 +164,8 @@ static void push_segment(void) {
     const T2Mesh *m = &m_str[0];
     int obs = OBS_NONE;
 
-    if (gen_total == 0 && m_open.ok) {
-        m = &m_open;
+    if (gen_total == 0) {
+        m = &m_str[0];
         obs = OBS_NONE;
     } else if (gen_total < 4) {
         m = &m_str[gen_total % 5];
@@ -204,7 +205,21 @@ static void push_segment(void) {
     sg->cx = gen_x;
     sg->cz = gen_z;
     sg->len = len;
-    sg->y = 0.0f;
+    float fy = -0.68f;
+    if (m == &m_str[0])      fy = -0.68f;
+    else if (m == &m_str[1]) fy = -1.40f;
+    else if (m == &m_str[2]) fy = -0.68f;
+    else if (m == &m_str[3]) fy = -0.64f;
+    else if (m == &m_str[4]) fy = -0.59f;
+    else if (m == &m_bridge) fy = -0.08f;
+    else if (m == &m_gap_s)  fy = -0.62f;
+    else if (m == &m_gap_l)  fy = -0.49f;
+    else if (m == &m_jump)   fy = -0.66f;
+    else if (m == &m_slide)  fy = -2.41f;
+    else if (m == &m_stumble)fy = -1.07f;
+    else if (m == &m_turn_l) fy = -0.78f;
+    else if (m == &m_turn_r) fy = -0.22f;
+    sg->y = fy;
     float off = (m == &m_open) ? -27.0f : (-m->min_z);
     if (obs == OBS_TURN_L || obs == OBS_TURN_R) off = 3.8f;
     sg->x = gen_x + fx * off;
@@ -309,7 +324,9 @@ static void load_all_assets(void) {
     mesh_load(&m_island,   "mesh/floating_island_a.t2m");
 
     mesh_load(&m_guy,      "mesh/GuyDangerous.t2m");
+    char_rig_load(&rig_guy,      "mesh/GuyDangerous.t2m");
     mesh_load(&m_scarlett, "mesh/ScarlettFox.t2m");
+    char_rig_load(&rig_scarlett, "mesh/ScarlettFox.t2m");
     mesh_load(&m_monkey,   "mesh/skull_monkey.t2m");
     mesh_load(&m_idol,     "mesh/idol.t2m");
 
@@ -673,19 +690,30 @@ int main(int argc, char **argv) {
             gfx_draw_mesh(pm, &cm);
         }
 
-        /* 5. Player Character (Guy Dangerous / Scarlett Fox) */
-        const T2Mesh *cmesh = (g_char_idx == 0) ? &m_guy : &m_scarlett;
-        const T2Tex  *ctex  = (g_char_idx == 0) ? &tx_guy : &tx_scarlett;
-        if (cmesh->ok) {
+        /* 5. Player Character — 5-part 60 FPS Animated Rig (No T-Pose!) */
+        const CharRig *crig = (g_char_idx == 0) ? &rig_guy : &rig_scarlett;
+        const T2Tex   *ctex = (g_char_idx == 0) ? &tx_guy  : &tx_scarlett;
+        if (crig->ok) {
             gfx_bind_tex(ctex);
-            float bob = (g_state == STATE_PLAY && p_on_ground && p_slide_tm <= 0.0f) ? fabsf(sinf(g_time * 13.0f)) * 0.14f : 0.0f;
-            float pitch = (p_slide_tm > 0.0f) ? -1.15f : ((g_state == STATE_PLAY) ? 0.16f : 0.0f);
-            float roll = (p_lane_tgt - p_lane) * -0.45f;
-            float sy = (p_slide_tm > 0.0f) ? 0.55f : 1.0f;
-            Mat4 pm;
-            float cyo = (g_char_idx == 1) ? 0.75f : 0.0f;
-            m4_trs(&pm, px, p_y + bob + cyo, pz, pitch, p_yaw + PI, roll, 1.25f, 1.25f * sy, 1.25f);
-            gfx_draw_mesh(cmesh, &pm);
+            float cyc = g_time * (11.5f + p_speed * 0.25f);
+            float run_s = (g_state == STATE_PLAY && p_on_ground && p_slide_tm <= 0.0f) ? 1.0f : 0.0f;
+            float bob = run_s * fabsf(sinf(cyc)) * 0.10f;
+            float leg_a = (p_slide_tm > 0.0f) ? 0.95f : (!p_on_ground ? 0.55f : (run_s * sinf(cyc) * 0.78f));
+            float arm_a = (p_slide_tm > 0.0f) ? -0.4f : (!p_on_ground ? -0.7f : (run_s * sinf(cyc) * 0.72f));
+            float pitch = (p_slide_tm > 0.0f) ? -1.10f : ((g_state == STATE_PLAY) ? 0.18f : 0.0f);
+            float roll  = (p_lane_tgt - p_lane) * -0.40f;
+            float y_base = (p_slide_tm > 0.0f) ? (p_y + 0.25f) : (p_y + bob);
+            Mat4 base, part, mm;
+            m4_trs(&base, px, y_base, pz, pitch, p_yaw + PI, roll, 1.35f, 1.35f, 1.35f);
+            gfx_draw_mesh(&crig->torso, &base);
+            m4_trs(&part, -0.09f, crig->hip_y, 0.0f,  leg_a, 0.0f, 0.0f, 1,1,1);
+            m4_mul(&mm, &base, &part); gfx_draw_mesh(&crig->leg_l, &mm);
+            m4_trs(&part,  0.09f, crig->hip_y, 0.0f, -leg_a, 0.0f, 0.0f, 1,1,1);
+            m4_mul(&mm, &base, &part); gfx_draw_mesh(&crig->leg_r, &mm);
+            m4_trs(&part, -crig->sh_x, crig->sh_y, 0.0f, -arm_a, 0.0f,  1.12f, 1,1,1);
+            m4_mul(&mm, &base, &part); gfx_draw_mesh(&crig->arm_l, &mm);
+            m4_trs(&part,  crig->sh_x, crig->sh_y, 0.0f,  arm_a, 0.0f, -1.12f, 1,1,1);
+            m4_mul(&mm, &base, &part); gfx_draw_mesh(&crig->arm_r, &mm);
         }
 
         /* 6. Giant Demon Monkey Chase! */
