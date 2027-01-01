@@ -168,24 +168,24 @@ static void push_segment(void) {
         m = &m_str[0];
         obs = OBS_NONE;
     } else if (gen_total < 4) {
-        m = &m_str[gen_total % 4];
+        m = (gen_total & 1) ? &m_str[2] : &m_str[0];
         obs = OBS_NONE;
     } else {
         int r = xrand() % 100;
-        if (r < 34)      { m = &m_str[xrand() % 4]; obs = OBS_NONE; }
+        if (r < 34)      { m = (xrand() & 1) ? &m_str[2] : &m_str[0]; obs = OBS_NONE; }
         else if (r < 44 && m_bridge.ok)  { m = &m_bridge;  obs = OBS_NONE; }
         else if (r < 54 && m_gap_s.ok)   { m = &m_gap_s;   obs = OBS_GAP; }
         else if (r < 62 && m_gap_l.ok)   { m = &m_gap_l;   obs = OBS_GAP; }
         else if (r < 72)                 { m = &m_str[0];  obs = OBS_JUMP; }
         else if (r < 82)                 { m = &m_str[0];  obs = OBS_SLIDE; }
-        else if (r < 88 && m_stumble.ok) { m = &m_stumble; obs = OBS_STUMBLE; }
+        else if (r < 88)                  { m = &m_str[0];  obs = OBS_JUMP; }
         else if (r < 94 && gen_total >= 6 && gen_dir != 3) { m = NULL; obs = OBS_TURN_L; }
         else if (gen_total >= 6 && gen_dir != 1)           { m = NULL; obs = OBS_TURN_R; }
-        else { m = &m_str[xrand() % 4]; obs = OBS_NONE; }
+        else { m = (xrand() & 1) ? &m_str[2] : &m_str[0]; obs = OBS_NONE; }
     }
     static int since_turn = 0;
     if (obs == OBS_TURN_L || obs == OBS_TURN_R) {
-        if (since_turn < 4) { m = &m_str[xrand() % 4]; obs = OBS_NONE; since_turn++; }
+        if (since_turn < 4) { m = (xrand() & 1) ? &m_str[2] : &m_str[0]; obs = OBS_NONE; since_turn++; }
         else since_turn = 0;
     } else {
         since_turn++;
@@ -630,7 +630,7 @@ int main(int argc, char **argv) {
         /* ---- Render Frame ---- */
         static int f1_log = 0;
         if (!f1_log) tr2_log("7: loop gfx_begin");
-        gfx_begin(0xFF4CA4E8u);
+        gfx_begin(0xFF2E7FD6u);
         if (!f1_log) tr2_log("7a: after gfx_begin");
         gfx_set_3d(&vp);
 
@@ -726,6 +726,11 @@ int main(int argc, char **argv) {
             float y_base = (p_slide_tm > 0.0f) ? (p_y + 0.25f) : (p_y + bob);
             Mat4 base, part, mm;
             m4_trs(&base, px, y_base, pz, pitch, p_yaw + PI, roll, 1.35f, 1.35f, 1.35f);
+            Mat4 sh;
+            m4_trs(&sh, px, 0.02f, pz, 0.0f, p_yaw, 0.0f, 0.72f, 0.02f, 0.72f);
+            gfx_bind_tex(NULL);
+            gfx_draw_box(&sh);
+            gfx_bind_tex(ctex);
             gfx_draw_mesh(&crig->torso, &base);
             m4_trs(&part, -0.09f, crig->hip_y, 0.0f,  leg_a, 0.0f, 0.0f, 1,1,1);
             m4_mul(&mm, &base, &part); gfx_draw_mesh(&crig->leg_l, &mm);

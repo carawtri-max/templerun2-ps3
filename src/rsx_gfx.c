@@ -250,6 +250,8 @@ void gfx_begin(u32 clear_argb) {
     rsxSetBlendEnable(ctx, GCM_TRUE);
     rsxSetBlendFunc(ctx, GCM_SRC_ALPHA, GCM_ONE_MINUS_SRC_ALPHA, GCM_SRC_ALPHA, GCM_ONE_MINUS_SRC_ALPHA);
     rsxSetBlendEquation(ctx, GCM_FUNC_ADD, GCM_FUNC_ADD);
+    rsxSetAlphaTestEnable(ctx, GCM_TRUE);
+    rsxSetAlphaFunc(ctx, GCM_GREATER, 0x80);
 
     rsxLoadVertexProgram(ctx, vpo, vp_ucode);
     rsxLoadFragmentProgramLocation(ctx, fpo, fp_offset, GCM_LOCATION_RSX);
@@ -356,9 +358,9 @@ int mesh_load(T2Mesh *out, const char *rel_path) {
         for (u32 i = 0; i < n; i++) {
             RsxVert *d = &vb[done + i];
             d->x = chunk[i].x; d->y = chunk[i].y; d->z = chunk[i].z;
-            float cr = chunk[i].r * (1.12f / 255.0f); if (cr > 1.0f) cr = 1.0f;
-            float cg = chunk[i].g * (1.04f / 255.0f); if (cg > 1.0f) cg = 1.0f;
-            float cb = chunk[i].b * (0.88f / 255.0f); if (cb > 1.0f) cb = 1.0f;
+            float cr = chunk[i].r * (0.86f / 255.0f);
+            float cg = chunk[i].g * (0.82f / 255.0f);
+            float cb = chunk[i].b * (0.74f / 255.0f);
             d->r = cr; d->g = cg; d->b = cb;
             d->a = chunk[i].a * (1.0f / 255.0f);
             d->u = chunk[i].u; d->v = chunk[i].v;
