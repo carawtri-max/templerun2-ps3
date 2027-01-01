@@ -192,7 +192,7 @@ static void push_segment(void) {
 
     float len = m->ok ? (m->max_z - m->min_z) : 5.12f;
     if (len < 3.0f) len = 5.12f;
-    if (m == &m_open) len = 14.0f;
+    if (m == &m_open) len = 5.12f;
     if (obs == OBS_TURN_L || obs == OBS_TURN_R) len = 7.5f;
 
     float fx, fz, rx, rz;
@@ -205,7 +205,7 @@ static void push_segment(void) {
     sg->cz = gen_z;
     sg->len = len;
     sg->y = 0.0f;
-    float off = (m == &m_open) ? -11.5f : (-m->min_z);
+    float off = (m == &m_open) ? -27.0f : (-m->min_z);
     if (obs == OBS_TURN_L || obs == OBS_TURN_R) off = 3.8f;
     sg->x = gen_x + fx * off;
     sg->z = gen_z + fz * off;
@@ -597,16 +597,16 @@ int main(int argc, char **argv) {
             cam_z = pz + cosf(ang) * 5.2f;
             look_x = px; look_y = 1.1f; look_z = pz;
         } else {
-            cam_x = px - cfx * 4.3f;
-            cam_y = 2.65f + p_y * 0.55f;
-            cam_z = pz - cfz * 4.3f;
+            cam_x = px - cfx * 3.8f;
+            cam_y = 2.15f + p_y * 0.50f;
+            cam_z = pz - cfz * 3.8f;
             look_x = px + cfx * 8.0f;
             look_y = 1.25f + p_y * 0.45f;
             look_z = pz + cfz * 8.0f;
         }
 
         Mat4 proj, view, vp;
-        m4_persp(&proj, 58.0f * (PI / 180.0f), (float)g_scr_w / (float)g_scr_h, 0.35f, 420.0f);
+        m4_persp(&proj, 58.0f * (PI / 180.0f), (float)g_scr_w / (float)g_scr_h, 0.45f, 420.0f);
         m4_lookat(&view, cam_x, cam_y, cam_z, look_x, look_y, look_z, 0.0f, 1.0f, 0.0f);
         m4_mul(&vp, &proj, &view);
 

@@ -23,7 +23,7 @@ jobs:
           docker run --rm --platform linux/arm64 \
             -v "$PWD:/build" -w /build \
             zeldin/ps3dev-docker:latest \
-            bash -lc "make && make pkg && cp -f pkg/USRDIR/EBOOT.BIN EBOOT.BIN 2>/dev/null || true && ls -lh *.pkg *.self EBOOT.BIN 2>/dev/null || true"
+            bash -lc "make && make pkg && EB=$(find . -name EBOOT.BIN | head -n 1); [ -n "$EB" ] && cp -f "$EB" EBOOT.BIN || true && ls -lh *.pkg *.self EBOOT.BIN 2>/dev/null || true"
 
       - name: Publish PKG to GitHub Release
         env:
