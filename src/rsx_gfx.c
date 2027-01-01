@@ -38,6 +38,7 @@ static T2Tex g_white_tex;
 static RsxVert *hud_vb[2];
 static u32 hud_voff[2];
 static u32 hud_count = 0;
+static RsxVert hud_ram[HUD_MAX_VERTS];
 
 static void sysutil_cb(u64 status, u64 param, void *userdata) {
     (void)param; (void)userdata;
@@ -418,7 +419,7 @@ void gfx_begin_hud(void) {
 
 void gfx_hud_rect(float x, float y, float w, float h, float r, float g, float b, float a) {
     if (hud_count + 6 > HUD_MAX_VERTS) return;
-    RsxVert *v = &hud_vb[cur_fb][hud_count];
+    RsxVert *v = &hud_ram[hud_count];
     v[0] = (RsxVert){ x,     y,     0, r, g, b, a, 0.5f, 0.5f };
     v[1] = (RsxVert){ x + w, y,     0, r, g, b, a, 0.5f, 0.5f };
     v[2] = (RsxVert){ x + w, y + h, 0, r, g, b, a, 0.5f, 0.5f };
@@ -469,7 +470,12 @@ void gfx_hud_text(float x, float y, float scale, float r, float g, float b, floa
 
 void gfx_end_hud(void) {
     if (hud_count > 0) {
+        volatile u32 *dst = (volatile u32 *)hud_vb[cur_fb];
+        const u32 *src = (const u32 *)hud_ram;
+        u32 words = hud_count * (u32)(sizeof(RsxVert) / 4);
+        for (u32 i = 0; i < words; i++) dst[i] = src[i];
         __asm__ volatile("eieio" ::: "memory");
+        rsxInvalidateVertexCache(ctx);
         rsxBindVertexArrayAttrib(ctx, 0, 0, hud_voff[cur_fb] + 0,  sizeof(RsxVert), 3, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
         rsxBindVertexArrayAttrib(ctx, 3, 0, hud_voff[cur_fb] + 12, sizeof(RsxVert), 4, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
         rsxBindVertexArrayAttrib(ctx, 8, 0, hud_voff[cur_fb] + 28, sizeof(RsxVert), 2, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
