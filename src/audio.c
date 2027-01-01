@@ -1,3 +1,4 @@
+#include <sysmodule/sysmodule.h>
 #include "tr2.h"
 #include <audio/audio.h>
 #include <sys/thread.h>
@@ -61,6 +62,7 @@ static void audio_thread(void *arg) {
 
 void audio_init(void) {
     if (g_started) return;
+    sysModuleLoad(SYSMODULE_AUDIO);
     if (audioInit() != 0) return;
     audioPortParam p;
     memset(&p, 0, sizeof p);

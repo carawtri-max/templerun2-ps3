@@ -162,14 +162,11 @@ void gfx_init(void) {
     __asm__ volatile("eieio" ::: "memory");
     rsxAddressToOffset(fp_vram, &fp_offset);
 
-    rsxProgramConst *cs = rsxVertexProgramGetConsts(vpo);
-    for (u32 i = 0; i < vpo->num_const; i++) {
-        if (cs[i].index == 0) c_mvp = &cs[i];
-        else if (cs[i].index == 4) c_mv = &cs[i];
-        else if (cs[i].index == 8) c_fog = &cs[i];
-        else if (cs[i].index == 9) c_fogc = &cs[i];
-        else if (cs[i].index == 10) c_uv = &cs[i];
-    }
+    c_mvp  = rsxVertexProgramGetConst(vpo, "mvp");
+    c_mv   = rsxVertexProgramGetConst(vpo, "mv");
+    c_fog  = rsxVertexProgramGetConst(vpo, "fogP");
+    c_fogc = rsxVertexProgramGetConst(vpo, "fogC");
+    c_uv   = rsxVertexProgramGetConst(vpo, "uvSO");
 
     g_white_tex.w = 4; g_white_tex.h = 4;
     g_white_tex.vram = (u32 *)rsxMemalign(128, 4 * 4 * 4);
@@ -198,7 +195,7 @@ void gfx_begin(u32 clear_argb) {
 
     gcmSurface sf;
     memset(&sf, 0, sizeof sf);
-    sf.colorFormat = GCM_SURFACE_X8R8G8B8;
+    sf.colorFormat = GCM_SURFACE_A8R8G8B8;
     sf.colorTarget = GCM_SURFACE_TARGET_0;
     sf.colorLocation[0] = GCM_LOCATION_RSX;
     sf.colorOffset[0] = fb_offset[cur_fb];
