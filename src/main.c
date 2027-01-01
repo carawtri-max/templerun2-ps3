@@ -339,13 +339,27 @@ static double now_sec(void) {
     return (double)sec + (double)nsec * 1e-9;
 }
 
+static void tr2_log(const char *msg) {
+    FILE *lf = fopen("/dev_hdd0/game/TRUN00002/USRDIR/tr2_log.txt", "a");
+    if (lf) { fprintf(lf, "%s\n", msg); fclose(lf); }
+}
+
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
+    { FILE *lf = fopen("/dev_hdd0/game/TRUN00002/USRDIR/tr2_log.txt", "w"); if (lf) { fprintf(lf, "boot start\n"); fclose(lf); } }
     gfx_init();
+    tr2_log("1: gfx_init OK");
+    gfx_begin(0xFF2878C8);
+    gfx_end();
+    tr2_log("2: first flip OK");
     input_init();
+    tr2_log("3: input_init OK");
     audio_init();
+    tr2_log("4: audio_init OK");
     load_all_assets();
+    tr2_log("5: assets OK");
     reset_run();
+    tr2_log("6: reset_run OK");
 
     double prev_t = now_sec();
     InputState in;

@@ -371,7 +371,18 @@ int tex_load(T2Tex *out, const char *rel_path) {
     size_t bytes = (size_t)w * h * 4;
     u32 *vram = (u32 *)rsxMemalign(128, bytes);
     if (!vram) { fclose(f); return 0; }
-    if (fread(vram, 1, bytes, f) != bytes) { fclose(f); return 0; }
+    u8 *tmp = (u8 *)malloc(65536);
+    if (!tmp) { rsxFree(vram); fclose(f); return 0; }
+    size_t got = 0;
+    u8 *dst = (u8 *)vram;
+    while (got < bytes) {
+        size_t chunk = bytes - got;
+        if (chunk > 65536) chunk = 65536;
+        if (fread(tmp, 1, chunk, f) != chunk) { free(tmp); rsxFree(vram); fclose(f); return 0; }
+        memcpy(dst + got, tmp, chunk);
+        got += chunk;
+    }
+    free(tmp);
     fclose(f);
     __asm__ volatile("eieio" ::: "memory");
     out->vram = vram;

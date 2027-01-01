@@ -28,6 +28,7 @@ static void audio_thread(void *arg) {
     (void)arg;
     sys_event_t ev;
     float *buf_base = (float *)(uintptr_t)g_cfg.audioDataStart;
+    if (!buf_base) sysThreadExit(0);
     volatile u32 *ri32 = (volatile u32 *)(uintptr_t)g_cfg.readIndex;
 
     while (!g_quit) {
