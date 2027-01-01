@@ -189,7 +189,12 @@ void gfx_term(void) {
 void gfx_begin(u32 clear_argb) {
     sysUtilCheckCallback();
     if (!first_frame) {
-        while (gcmGetFlipStatus() != 0) usleep(200);
+        int wt = 0;
+        while (gcmGetFlipStatus() != 0 && wt++ < 500) {
+            sysUtilCheckCallback();
+            if (!g_app_running) return;
+            usleep(200);
+        }
     }
     gcmResetFlipStatus();
 
@@ -220,6 +225,7 @@ void gfx_begin(u32 clear_argb) {
     rsxSetScissor(ctx, 0, 0, g_scr_w, g_scr_h);
 
     rsxSetClearDepthStencil(ctx, 0xffffff00);
+    rsxSetColorMask(ctx, GCM_COLOR_MASK_R | GCM_COLOR_MASK_G | GCM_COLOR_MASK_B | GCM_COLOR_MASK_A);
     rsxSetClearColor(ctx, clear_argb);
     rsxClearSurface(ctx, GCM_CLEAR_R | GCM_CLEAR_G | GCM_CLEAR_B | GCM_CLEAR_A | GCM_CLEAR_Z | GCM_CLEAR_S);
 
@@ -227,6 +233,8 @@ void gfx_begin(u32 clear_argb) {
     rsxSetDepthFunc(ctx, GCM_LEQUAL);
     rsxSetDepthWriteEnable(ctx, GCM_TRUE);
     rsxSetCullFaceEnable(ctx, GCM_FALSE);
+    rsxSetUserClipPlaneControl(ctx, 0, 0, 0, 0, 0, 0);
+    rsxSetZMinMaxControl(ctx, GCM_TRUE, GCM_FALSE, GCM_FALSE);
     rsxSetBlendEnable(ctx, GCM_TRUE);
     rsxSetBlendFunc(ctx, GCM_SRC_ALPHA, GCM_ONE_MINUS_SRC_ALPHA, GCM_SRC_ALPHA, GCM_ONE_MINUS_SRC_ALPHA);
     rsxSetBlendEquation(ctx, GCM_FUNC_ADD, GCM_FUNC_ADD);

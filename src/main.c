@@ -603,6 +603,8 @@ int main(int argc, char **argv) {
         m4_mul(&vp, &proj, &view);
 
         /* ---- Render Frame ---- */
+        static int f1_log = 0;
+        if (!f1_log) tr2_log("7: loop gfx_begin");
         gfx_begin(0xFF4CA4E8u);
         gfx_set_3d(&vp);
 
@@ -743,6 +745,7 @@ int main(int argc, char **argv) {
 
         gfx_end_hud();
         gfx_end();
+        if (!f1_log) { f1_log = 1; tr2_log("8: loop frame1 OK"); }
     }
 
     audio_term();
